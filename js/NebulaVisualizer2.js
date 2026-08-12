@@ -324,7 +324,7 @@ export class NebulaVisualizer2 {
     ctx.fillRect(0, 0, this.W, this.H);
   }
 
-  drawGlowingGlassOrb(audioData) {
+  drawDarkObsidianOrb(audioData) {
     const ctx = this.ctx;
     const cx = this.cx;
     const cy = this.cy;
@@ -332,45 +332,28 @@ export class NebulaVisualizer2 {
 
     const R = this.solarR * (1 + bassEnergy * 0.12);
 
-    // 1. Wide Radiant Outer Halo (Yellowish-Orange & Pink Glow)
+    // 1. Soft Ambient Outer Corona Halo
     ctx.globalCompositeOperation = 'lighter';
-    const halo = ctx.createRadialGradient(cx, cy, R * 0.4, cx, cy, R * 2.6);
-    halo.addColorStop(0, `rgba(255, 200, 120, ${0.22 + energy * 0.20})`);
-    halo.addColorStop(0.4, `rgba(240, 120, 80, ${0.10 + energy * 0.12})`);
+    const halo = ctx.createRadialGradient(cx, cy, R * 0.5, cx, cy, R * 2.4);
+    halo.addColorStop(0, `rgba(255, 190, 90, ${0.16 + energy * 0.16})`);
+    halo.addColorStop(0.4, `rgba(240, 130, 40, ${0.08 + energy * 0.10})`);
     halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.arc(cx, cy, R * 2.6, 0, Math.PI * 2);
+    ctx.arc(cx, cy, R * 2.4, 0, Math.PI * 2);
     ctx.fill();
 
-    // 2. Luminous Translucent Glass Body (Soft Depth Gradient)
+    // 2. Pure Pitch Dark Black Hole Orb (COMPLETELY BLACK - NO BORDER HIGHLIGHT STROKE)
     ctx.globalCompositeOperation = 'source-over';
-    const glassGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
-    glassGrad.addColorStop(0, `rgba(255, 240, 220, ${0.20 + energy * 0.10})`);
-    glassGrad.addColorStop(0.5, `rgba(80, 45, 55, ${0.50 + energy * 0.15})`);
-    glassGrad.addColorStop(0.85, `rgba(25, 12, 20, ${0.80 + energy * 0.10})`);
-    glassGrad.addColorStop(1, `rgba(10, 5, 10, 0.95)`);
-    ctx.fillStyle = glassGrad;
+    ctx.fillStyle = '#000000';
     ctx.beginPath();
     ctx.arc(cx, cy, R, 0, Math.PI * 2);
     ctx.fill();
 
-    // 3. Intense White-Hot Center Core
-    ctx.globalCompositeOperation = 'lighter';
-    const coreGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.65);
-    coreGrad.addColorStop(0, `rgba(255, 255, 255, ${0.98 + energy * 0.02})`);
-    coreGrad.addColorStop(0.3, `rgba(255, 230, 170, ${0.80 + energy * 0.15})`);
-    coreGrad.addColorStop(0.6, `rgba(255, 150, 100, ${0.45 + energy * 0.20})`);
-    coreGrad.addColorStop(1, 'rgba(255, 120, 100, 0)');
-    ctx.fillStyle = coreGrad;
-    ctx.beginPath();
-    ctx.arc(cx, cy, R * 0.65, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 4. REAL-TIME BLURRY REFLECTIONS INSIDE GLASS SPHERE
+    // 3. REAL-TIME BLURRY SURFACE REFLECTIONS INSIDE SPHERE (NO STATIC BORDER)
     ctx.save();
     ctx.beginPath();
-    ctx.arc(cx, cy, R * 0.96, 0, Math.PI * 2);
+    ctx.arc(cx, cy, R * 0.97, 0, Math.PI * 2);
     ctx.clip();
     ctx.globalCompositeOperation = 'lighter';
 
@@ -432,29 +415,35 @@ export class NebulaVisualizer2 {
       ctx.stroke();
     }
 
+    // Real-time petal reflections inside sphere boundary
+    for (const petal of this.petals) {
+      const px = cx + Math.cos(petal.angle) * petal.dist;
+      const py = cy + Math.sin(petal.angle) * petal.dist;
+      const dx = px - cx;
+      const dy = py - cy;
+      const D = Math.sqrt(dx * dx + dy * dy) || 1e-4;
+
+      if (D > R * 0.8) {
+        const refRatio = Math.pow(R / D, 0.85);
+        const refX = cx + (dx / D) * (R * refRatio * 0.80);
+        const refY = cy + (dy / D) * (R * refRatio * 0.80);
+
+        const refAlpha = petal.opacity * reflectionDimming * 0.30 * (R / D);
+        const { r: cr, g: cg, b: cb } = petal.color;
+        const refBlurR = Math.max(2.0, (petal.length * 0.2) * refRatio);
+
+        const refGrad = ctx.createRadialGradient(refX, refY, 0, refX, refY, refBlurR);
+        refGrad.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, ${refAlpha * 0.8})`);
+        refGrad.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, 0)`);
+
+        ctx.fillStyle = refGrad;
+        ctx.beginPath();
+        ctx.arc(refX, refY, refBlurR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
     ctx.restore();
-
-    // 5. Specular Highlights & Rim Highlight
-    ctx.save();
-    ctx.translate(cx - R * 0.28, cy - R * 0.28);
-    ctx.rotate(-Math.PI / 4);
-    const specGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(1, R * 0.35));
-    specGrad.addColorStop(0, `rgba(255, 255, 255, ${0.75 + energy * 0.20})`);
-    specGrad.addColorStop(0.4, `rgba(255, 240, 245, ${0.35 + energy * 0.15})`);
-    specGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = specGrad;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, Math.max(1, R * 0.32), Math.max(1, R * 0.16), 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // Glass Rim Stroke Accent
-    ctx.beginPath();
-    ctx.arc(cx, cy, R, 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(255, 220, 230, ${0.30 + energy * 0.30})`;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
     ctx.globalCompositeOperation = 'source-over';
   }
 
@@ -492,7 +481,7 @@ export class NebulaVisualizer2 {
       p.draw(ctx, audioData, this.cx, this.cy);
     }
 
-    // 3. Translucent Glowing Glass Orb with Core & Reflections
-    this.drawGlowingGlassOrb(audioData);
+    // 3. Completely Pitch-Black Hole Orb with Real-Time Blurry Reflections (NO BORDER HIGHLIGHT)
+    this.drawDarkObsidianOrb(audioData);
   }
 }

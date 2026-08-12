@@ -210,6 +210,27 @@ export class CoronaVisualizer {
 
     const reflectionDimming = 0.5 + B.level * 0.5;
 
+    // Render real-time plasma ray line reflections inside sphere boundary
+    for (const f of this.filaments) {
+      const angle = f.angle;
+      const refX1 = cx + Math.cos(angle) * (R * 0.3);
+      const refY1 = cy + Math.sin(angle) * (R * 0.3);
+      const refX2 = cx + Math.cos(angle) * (R * 0.9);
+      const refY2 = cy + Math.sin(angle) * (R * 0.9);
+
+      const refAlpha = reflectionDimming * 0.22 * clamp(f.currentLen / (R * 0.5), 0.2, 1.0);
+      const rGrad = ctx.createLinearGradient(refX1, refY1, refX2, refY2);
+      rGrad.addColorStop(0, rgba(f.color, 0));
+      rGrad.addColorStop(1, rgba(f.color, refAlpha));
+
+      ctx.beginPath();
+      ctx.moveTo(refX1, refY1);
+      ctx.lineTo(refX2, refY2);
+      ctx.strokeStyle = rGrad;
+      ctx.lineWidth = f.width * 1.5;
+      ctx.stroke();
+    }
+
     // Render real-time plasma node glint reflections inside sphere boundary
     for (const f of this.filaments) {
       const tipDist = R + f.currentLen;

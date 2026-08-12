@@ -83,8 +83,10 @@ export class VisualizerRenderer {
     this._setupScene();
     this._setupCamera();
     this._setupParticleCloud();
+    this._setupCubeCamera();
     this._setupFreqRing();
     this._setupWaveformRing();
+    this._setupOrbitGroup();
     this._setupCenterOrb();
     this._setupBloom();
     this.handleResize();
@@ -153,6 +155,15 @@ export class VisualizerRenderer {
     this._pLives     = lives;
   }
 
+  _setupCubeCamera() {
+    this.cubeRenderTarget = new THREE.WebGLCubeRenderTarget(128, {
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+    });
+    this.cubeCamera = new THREE.CubeCamera(0.1, 50, this.cubeRenderTarget);
+    this.scene.add(this.cubeCamera);
+  }
+
   _setupFreqRing() {
     const vertCount = FREQ_BARS * 2;
     const positions   = new Float32Array(vertCount * 3);
@@ -172,7 +183,6 @@ export class VisualizerRenderer {
     });
 
     this.freqMesh = new THREE.LineSegments(geo, mat);
-    this.scene.add(this.freqMesh);
 
     this._freqGeo         = geo;
     this._freqPositions   = positions;
@@ -194,39 +204,63 @@ export class VisualizerRenderer {
     });
 
     this.waveMesh = new THREE.Line(geo, mat);
-    this.scene.add(this.waveMesh);
 
     this._waveGeo       = geo;
     this._wavePositions = positions;
   }
 
+  _setupOrbitGroup() {
+    this.orbitGroup = new THREE.Group();
+    this.orbitGroup.add(this.freqMesh);
+    this.orbitGroup.add(this.waveMesh);
+
+    // Tilt accretion orbit disk at a sleek 3D perspective angle
+    this.orbitGroup.rotation.x = Math.PI * 0.38; // ~68 degrees tilt
+    this.orbitGroup.rotation.y = 0.20;
+    this.orbitGroup.rotation.z = -0.15;
+
+    this.scene.add(this.orbitGroup);
+  }
+
   _setupCenterOrb() {
-    const geo = new THREE.IcosahedronGeometry(0.30, 6);
+    const geo = new THREE.IcosahedronGeometry(0.32, 6);
+
+    // Pure obsidian pitch-black hole sphere with real-time blurry reflection & NO specular highlights
     const mat = new THREE.MeshPhysicalMaterial({
       color:              0x000000,
       emissive:           0x000000,
-      emissiveIntensity:  0.0,
-      roughness:          0.04,
-      metalness:          0.99,
-      clearcoat:          1.0,
-      clearcoatRoughness: 0.01,
-      ior:                1.8,
-      reflectivity:       1.0,
+      roughness:          0.22, // Soft blurriness matching Nebula Glow
+      metalness:          0.0,
+      clearcoat:          0.0,
+      envMap:             this.cubeRenderTarget.texture,
+      envMapIntensity:    2.0,
     });
 
     this.orbMesh = new THREE.Mesh(geo, mat);
     this.scene.add(this.orbMesh);
 
-    this.specLight1 = new THREE.PointLight(0x60a5fa, 1.8, 14);
-    this.specLight1.position.set(3.0, 3.8, 4.2);
-    this.scene.add(this.specLight1);
+    // Soft Ambient Outer Corona Halo Sprite behind orb
+    const haloCanvas = document.createElement('canvas');
+    haloCanvas.width = 256;
+    haloCanvas.height = 256;
+    const hctx = haloCanvas.getContext('2d');
+    const grad = hctx.createRadialGradient(128, 128, 25, 128, 128, 128);
+    grad.addColorStop(0, 'rgba(100, 180, 255, 0.40)');
+    grad.addColorStop(0.5, 'rgba(40, 90, 200, 0.12)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    hctx.fillStyle = grad;
+    hctx.fillRect(0, 0, 256, 256);
 
-    this.specLight2 = new THREE.PointLight(0xc084fc, 1.4, 14);
-    this.specLight2.position.set(-3.8, -2.8, 3.2);
-    this.scene.add(this.specLight2);
-
-    const ambientLight = new THREE.AmbientLight(0x080a15, 0.3);
-    this.scene.add(ambientLight);
+    const haloTexture = new THREE.CanvasTexture(haloCanvas);
+    const haloMat = new THREE.SpriteMaterial({
+      map: haloTexture,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.haloSprite = new THREE.Sprite(haloMat);
+    this.haloSprite.scale.set(1.8, 1.8, 1.0);
+    this.scene.add(this.haloSprite);
   }
 
   _setupBloom() {
@@ -243,6 +277,16 @@ export class VisualizerRenderer {
     this.composer.addPass(new OutputPass());
   }
 
+  _updateCubeMap() {
+    if (!this.orbMesh || !this.cubeCamera) return;
+    this.orbMesh.visible = false;
+    this.haloSprite.visible = false;
+    this.cubeCamera.position.copy(this.orbMesh.position);
+    this.cubeCamera.update(this.renderer, this.scene);
+    this.orbMesh.visible = true;
+    this.haloSprite.visible = true;
+  }
+
   render(particles, audioEngine, moodState, theme, dt) {
     if (!moodState) return;
 
@@ -255,6 +299,9 @@ export class VisualizerRenderer {
     this._updateCamera(moodState, dt);
     this._updateBackground(moodState, theme);
     this._updateBloom(theme);
+
+    // Update real-time blurry surface reflection cube map
+    this._updateCubeMap();
 
     this.composer.render();
   }
@@ -366,18 +413,13 @@ export class VisualizerRenderer {
 
     this.orbMesh.scale.setScalar(lerp(this.orbMesh.scale.x, targetScale, 0.06));
 
-    const [r, g, b] = theme.getPrimaryRGB(moodState.energy);
-    const [r2, g2, b2] = theme.getSecondaryRGB(moodState.energy);
+    // Pulse outer halo sprite with beat & scale
+    this.haloSprite.scale.setScalar(1.6 + targetScale * 0.3);
 
-    this.specLight1.color.setRGB(r, g, b);
-    this.specLight2.color.setRGB(r2, g2, b2);
-
-    this.specLight1.intensity = 1.6 + moodState.energy * 0.4;
-    this.specLight2.intensity = 1.2 + moodState.energy * 0.3;
-
-    // Slow, smooth multi-axis rotation
-    this.orbMesh.rotation.x += 0.0015 + moodState.speed * 0.002;
-    this.orbMesh.rotation.y += 0.0025 + moodState.speed * 0.003;
+    // Slowly rotate the tilted accretion orbit disk
+    if (this.orbitGroup) {
+      this.orbitGroup.rotation.z += 0.0015 + moodState.speed * 0.002;
+    }
   }
 
   _updateCamera(moodState, dt) {
