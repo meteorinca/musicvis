@@ -87,9 +87,9 @@ export class VisualizerRenderer {
     this._setupWaveformRing();
     this._setupCenterOrb();
     this._setupBloom();
-    this._handleResize();
+    this.handleResize();
 
-    window.addEventListener('resize', () => this._handleResize());
+    window.addEventListener('resize', () => this.handleResize());
   }
 
   _setupRenderer() {
@@ -431,12 +431,14 @@ export class VisualizerRenderer {
     this.bloomPass.strength = lerp(this.bloomPass.strength, targetStrength, 0.04);
   }
 
-  _handleResize() {
+  handleResize() {
     const w = window.innerWidth, h = window.innerHeight;
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
-    this.renderer.setSize(w, h);
-    this.composer.setSize(w, h);
+    if (this.camera && this.renderer && this.composer) {
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(w, h);
+      this.composer.setSize(w, h);
+    }
   }
 }
 

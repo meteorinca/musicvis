@@ -1,6 +1,6 @@
 /**
  * main.js – Entry Point
- * Bootstraps all visualizer subsystems, UI listeners, and animation loop.
+ * Bootstraps all visualizer subsystems, multi-visualizer switching, UI listeners, and animation loop.
  */
 
 import { AudioEngine }        from './AudioEngine.js';
@@ -8,39 +8,73 @@ import { MoodAnalyzer }       from './MoodAnalyzer.js';
 import { ParticleSystem }     from './ParticleSystem.js';
 import { ThemeController }    from './ThemeController.js';
 import { VisualizerRenderer } from './VisualizerRenderer.js';
+import { CoronaVisualizer }   from './CoronaVisualizer.js';
+import { NebulaVisualizer }   from './NebulaVisualizer.js';
 
 /* ── DOM Elements ────────────────────────────────────────────── */
-const canvas      = document.getElementById('visualizer-canvas');
-const startScreen = document.getElementById('start-screen');
-const hud         = document.getElementById('hud');
-const hudToggle   = document.getElementById('hud-toggle');
-const hudMood     = document.getElementById('mood-value');
-const hudBpm      = document.getElementById('bpm-value');
-const energyBar   = document.getElementById('energy-bar');
-const btnMic      = document.getElementById('btn-mic');
-const btnFile     = document.getElementById('btn-file');
-const fileInput   = document.getElementById('file-input');
-const topFileInput= document.getElementById('topFileInput');
-const playBtn     = document.getElementById('playBtn');
-const songSelect  = document.getElementById('songSelect');
-const volumeInput = document.getElementById('volume');
-const statusEl    = document.getElementById('status');
-const startHint   = document.getElementById('start-hint');
-const miniViz     = document.getElementById('miniViz');
+const canvas3D     = document.getElementById('visualizer-canvas-3d');
+const canvas2D     = document.getElementById('visualizer-canvas-2d');
+const vizSelect    = document.getElementById('vizSelect');
+const startScreen  = document.getElementById('start-screen');
+const hud          = document.getElementById('hud');
+const hudToggle    = document.getElementById('hud-toggle');
+const hudMood      = document.getElementById('mood-value');
+const hudBpm       = document.getElementById('bpm-value');
+const energyBar    = document.getElementById('energy-bar');
+const btnMic       = document.getElementById('btn-mic');
+const btnFile      = document.getElementById('btn-file');
+const fileInput    = document.getElementById('file-input');
+const topFileInput = document.getElementById('topFileInput');
+const playBtn      = document.getElementById('playBtn');
+const songSelect   = document.getElementById('songSelect');
+const volumeInput  = document.getElementById('volume');
+const statusEl     = document.getElementById('status');
+const startHint    = document.getElementById('start-hint');
+const miniViz      = document.getElementById('miniViz');
 
 /* ── Subsystems ──────────────────────────────────────────────── */
-const audio     = new AudioEngine();
-const mood      = new MoodAnalyzer();
-const particles = new ParticleSystem(3500);
-const theme     = new ThemeController();
-const renderer  = new VisualizerRenderer(canvas);
+const audio      = new AudioEngine();
+const mood       = new MoodAnalyzer();
+const particles  = new ParticleSystem(3500);
+const theme      = new ThemeController();
+
+// Visualizer Engines
+const renderer3D = new VisualizerRenderer(canvas3D);
+const coronaViz  = new CoronaVisualizer(canvas2D);
+const nebulaViz  = new NebulaVisualizer(canvas2D);
 
 /* ── State ───────────────────────────────────────────────────── */
-let running      = false;
-let isPlaying    = false;
-let lastTime     = performance.now();
-let moodState    = null;
-let hudExpanded  = false;
+let running       = false;
+let isPlaying     = false;
+let lastTime      = performance.now();
+let moodState     = null;
+let hudExpanded   = false;
+let activeVizMode = vizSelect?.value || 'black-hole';
+
+/* ── Visualizer Mode Switcher ────────────────────────────────── */
+function setVisualizerMode(mode) {
+  activeVizMode = mode;
+  if (mode === 'black-hole') {
+    canvas3D?.classList.add('active');
+    canvas2D?.classList.remove('active');
+    renderer3D.handleResize();
+  } else {
+    canvas2D?.classList.add('active');
+    canvas3D?.classList.remove('active');
+    if (mode === 'corona') coronaViz.handleResize();
+    if (mode === 'nebula') nebulaViz.handleResize();
+  }
+}
+
+vizSelect?.addEventListener('change', (e) => {
+  setVisualizerMode(e.target.value);
+});
+
+window.addEventListener('resize', () => {
+  renderer3D.handleResize();
+  coronaViz.handleResize();
+  nebulaViz.handleResize();
+});
 
 /* ── Mini Viz Bars Setup ────────────────────────────────────── */
 const miniBars = [];
@@ -96,8 +130,14 @@ function loop(now) {
   theme.update(moodState);
   particles.update(dt, moodState, audio.getBands(), audio.getSpectrum());
 
-  // Render WebGL frame
-  renderer.render(particles, audio, moodState, theme, dt);
+  // Render active visualizer mode
+  if (activeVizMode === 'black-hole') {
+    renderer3D.render(particles, audio, moodState, theme, dt);
+  } else if (activeVizMode === 'corona') {
+    coronaViz.render(audio, moodState, theme, dt);
+  } else if (activeVizMode === 'nebula') {
+    nebulaViz.render(audio, moodState, theme, dt);
+  }
 
   // Update HUD & mini viz
   updateHUD(moodState);
@@ -134,6 +174,8 @@ function startVisualizer() {
   startScreen?.classList.add('hidden');
   hud?.classList.add('visible');
   setHudExpanded(false);
+
+  setVisualizerMode(activeVizMode);
 
   requestAnimationFrame(loop);
 }
@@ -231,9 +273,6 @@ volumeInput?.addEventListener('input', (e) => {
   const val = parseFloat(e.target.value) / 100;
   if (audio.audioElement) {
     audio.audioElement.volume = val;
-  }
-  if (audio.ctx && audio.analyser) {
-    // Gain adjust if present
   }
 });
 

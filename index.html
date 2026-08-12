@@ -23,12 +23,19 @@
 <body>
 
   <div id="app">
-    <!-- WebGL Canvas -->
-    <canvas id="visualizer-canvas"></canvas>
+    <!-- Dual Canvases for 3D WebGL and 2D Context Visualizers -->
+    <canvas id="visualizer-canvas-3d" class="viz-canvas active"></canvas>
+    <canvas id="visualizer-canvas-2d" class="viz-canvas"></canvas>
 
     <!-- Glassmorphism Top Control Bar -->
     <div class="ui">
       <h1>Music Visualizer</h1>
+
+      <select id="vizSelect" title="Select visualizer mode">
+        <option value="black-hole">🌌 3D Event Horizon</option>
+        <option value="corona">☀️ 2D Corona Cosmic</option>
+        <option value="nebula">✨ 2D Nebula Glow</option>
+      </select>
 
       <select id="songSelect" title="Select preset track">
         <option value="">Select track...</option>
