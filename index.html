@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Music Visualizer</title>
-  <meta name="description" content="3D music visualizer with real-time mood detection, audio reactivity, and physics-driven particle visuals.">
+  <meta name="description" content="Music visualizer with real-time mood detection, audio reactivity, and physics-driven particle visuals.">
 
   <!-- Static importmap for GitHub Pages compatibility -->
   <script type="importmap">
@@ -23,7 +23,7 @@
 <body>
 
   <div id="app">
-    <!-- Dual Canvases for 3D WebGL and 2D Context Visualizers -->
+    <!-- Dual Canvases for WebGL and 2D Context Visualizers -->
     <canvas id="visualizer-canvas-3d" class="viz-canvas active"></canvas>
     <canvas id="visualizer-canvas-2d" class="viz-canvas"></canvas>
 
@@ -32,9 +32,10 @@
       <h1>Music Visualizer</h1>
 
       <select id="vizSelect" title="Select visualizer mode">
-        <option value="black-hole">🌌 3D Event Horizon</option>
-        <option value="corona">☀️ 2D Corona Cosmic</option>
-        <option value="nebula">✨ 2D Nebula Glow</option>
+        <option value="black-hole">Event Horizon</option>
+        <option value="corona">Corona Cosmic</option>
+        <option value="nebula">Nebula Glow</option>
+        <option value="nebula2">Nebula Glow 2</option>
       </select>
 
       <select id="songSelect" title="Select preset track">
@@ -56,7 +57,7 @@
         <input type="file" id="topFileInput" accept="audio/*">
       </label>
 
-      <button id="playBtn">▶ Play</button>
+      <button id="playBtn">Play</button>
 
       <input type="range" id="volume" min="0" max="100" value="75" title="Volume control">
       <span class="vol-label">VOL</span>
@@ -66,7 +67,7 @@
     <div id="hud">
       <button id="hud-toggle" type="button" aria-expanded="false" aria-controls="hud-body">
         <span>Audio Insights</span>
-        <span class="chevron">▾</span>
+        <span class="chevron"></span>
       </button>
       <div id="hud-body">
         <div id="mood-display">
@@ -78,7 +79,7 @@
         </div>
         <div id="bpm-display">
           <span id="bpm-label">BPM</span>
-          <span id="bpm-value">—</span>
+          <span id="bpm-value">--</span>
         </div>
       </div>
     </div>
@@ -91,7 +92,7 @@
     <div id="start-screen">
       <div id="start-content">
         <h1>MUSIC VISUALIZER</h1>
-        <p>Real-time audio reactive 3D music visualizer with mood detection and physics-driven particle visuals</p>
+        <p>Real-time audio reactive music visualizer with mood detection and physics-driven particle visuals</p>
         <div id="input-options">
           <button id="btn-mic" class="input-btn">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

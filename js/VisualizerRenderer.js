@@ -1,11 +1,11 @@
 /**
  * VisualizerRenderer.js
- * Three.js 3D WebGL Scene:
- *   1. Particle cloud  – physics-driven points with custom GLSL glow shader
- *   2. Frequency ring  – inner circular FFT bars
- *   3. Waveform ribbon – outer waveform ring
- *   4. Center orb      – pulsing 3D icosphere reacting to beat
- *   5. Bloom           – UnrealBloomPass post-processing
+ * Three.js WebGL Scene:
+ *   1. Relativistic particle cloud – slow, hypnotic GLSL glow points
+ *   2. Accretion wave ring – smooth circular FFT frequency wave
+ *   3. Waveform ribbon – outer harmonic wave
+ *   4. Event Horizon core – obsidian black hole sphere with physical Fresnel reflection
+ *   5. Bloom – subtle UnrealBloomPass
  */
 
 import * as THREE from 'three';
@@ -29,7 +29,7 @@ const PARTICLE_VERT = /* glsl */`
     vColor = aColor;
 
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = aSize * (400.0 / -mvPosition.z) * (0.3 + aLife * 0.7);
+    gl_PointSize = aSize * (340.0 / -mvPosition.z) * (0.4 + aLife * 0.6);
     gl_Position  = projectionMatrix * mvPosition;
   }
 `;
@@ -44,9 +44,9 @@ const PARTICLE_FRAG = /* glsl */`
     float dist = length(uv);
     if (dist > 0.5) discard;
 
-    float alpha = smoothstep(0.5, 0.0, dist);
+    float gaussianAlpha = exp(-dist * dist * 10.0);
     float lifeFade = sin(vLife * 3.14159);
-    gl_FragColor = vec4(vColor, alpha * lifeFade * uAlpha);
+    gl_FragColor = vec4(vColor, gaussianAlpha * lifeFade * uAlpha);
   }
 `;
 
@@ -63,14 +63,14 @@ const FREQ_FRAG = /* glsl */`
   uniform vec3  uColor;
   varying float vIntensity;
   void main() {
-    gl_FragColor = vec4(uColor * (0.5 + vIntensity * 0.8), 0.9);
+    gl_FragColor = vec4(uColor * (0.5 + vIntensity * 0.7), 0.65);
   }
 `;
 
 /* ── Constants ──────────────────────────────────────────────── */
 const FREQ_BARS   = 128;
-const FREQ_RADIUS = 1.5;
-const WAVE_RADIUS = 2.2;
+const FREQ_RADIUS = 1.4;
+const WAVE_RADIUS = 2.1;
 const WAVE_SEGS   = 256;
 
 export class VisualizerRenderer {
@@ -119,7 +119,7 @@ export class VisualizerRenderer {
   }
 
   _setupParticleCloud() {
-    this._particleCount = 5000;
+    this._particleCount = 3500;
     const geo = new THREE.BufferGeometry();
 
     const positions = new Float32Array(this._particleCount * 3);
@@ -136,7 +136,7 @@ export class VisualizerRenderer {
       vertexShader:   PARTICLE_VERT,
       fragmentShader: PARTICLE_FRAG,
       uniforms: {
-        uAlpha: { value: 0.177 },
+        uAlpha: { value: 0.16 },
       },
       transparent:    true,
       depthWrite:     false,
@@ -188,7 +188,7 @@ export class VisualizerRenderer {
     const mat = new THREE.LineBasicMaterial({
       color:       0x88ccff,
       transparent: true,
-      opacity:     0.4,
+      opacity:     0.35,
       blending:    THREE.AdditiveBlending,
       depthWrite:  false,
     });
@@ -201,64 +201,32 @@ export class VisualizerRenderer {
   }
 
   _setupCenterOrb() {
-    // Black Hole Sphere (pitch dark core with clearcoat & specular reflectivity)
-    const geo = new THREE.IcosahedronGeometry(0.28, 6);
+    const geo = new THREE.IcosahedronGeometry(0.30, 6);
     const mat = new THREE.MeshPhysicalMaterial({
       color:              0x000000,
       emissive:           0x000000,
       emissiveIntensity:  0.0,
-      roughness:          0.06,
-      metalness:          0.98,
+      roughness:          0.04,
+      metalness:          0.99,
       clearcoat:          1.0,
-      clearcoatRoughness: 0.02,
-      ior:                1.6,
+      clearcoatRoughness: 0.01,
+      ior:                1.8,
       reflectivity:       1.0,
     });
 
     this.orbMesh = new THREE.Mesh(geo, mat);
     this.scene.add(this.orbMesh);
 
-    // Specular Reflection Lights positioned outside the sphere
-    // As the black sphere rotates, these lights produce sharp glinting reflections on its surface
-    this.specLight1 = new THREE.PointLight(0x60a5fa, 1.8, 12);
-    this.specLight1.position.set(2.8, 3.5, 4.0);
+    this.specLight1 = new THREE.PointLight(0x60a5fa, 1.8, 14);
+    this.specLight1.position.set(3.0, 3.8, 4.2);
     this.scene.add(this.specLight1);
 
-    this.specLight2 = new THREE.PointLight(0xc084fc, 1.5, 12);
-    this.specLight2.position.set(-3.5, -2.5, 3.0);
+    this.specLight2 = new THREE.PointLight(0xc084fc, 1.4, 14);
+    this.specLight2.position.set(-3.8, -2.8, 3.2);
     this.scene.add(this.specLight2);
 
-    this.specLight3 = new THREE.PointLight(0x38bdf8, 1.2, 12);
-    this.specLight3.position.set(0.0, -4.0, -2.5);
-    this.scene.add(this.specLight3);
-
-    const ambientLight = new THREE.AmbientLight(0x101525, 0.4);
+    const ambientLight = new THREE.AmbientLight(0x080a15, 0.3);
     this.scene.add(ambientLight);
-
-    // Accretion / Photon Glow Rings (thin outer aura framing the black hole event horizon)
-    const ringGeo1 = new THREE.TorusGeometry(0.38, 0.006, 16, 120);
-    const ringMat1 = new THREE.MeshBasicMaterial({
-      color: 0x44aaff,
-      transparent: true,
-      opacity: 0.65,
-      blending: THREE.AdditiveBlending,
-    });
-    this.accRing1 = new THREE.Mesh(ringGeo1, ringMat1);
-    this.accRing1.rotation.x = Math.PI * 0.35;
-    this.accRing1.rotation.y = Math.PI * 0.15;
-    this.scene.add(this.accRing1);
-
-    const ringGeo2 = new THREE.TorusGeometry(0.46, 0.004, 16, 120);
-    const ringMat2 = new THREE.MeshBasicMaterial({
-      color: 0xa855f7,
-      transparent: true,
-      opacity: 0.45,
-      blending: THREE.AdditiveBlending,
-    });
-    this.accRing2 = new THREE.Mesh(ringGeo2, ringMat2);
-    this.accRing2.rotation.x = -Math.PI * 0.25;
-    this.accRing2.rotation.y = -Math.PI * 0.30;
-    this.scene.add(this.accRing2);
   }
 
   _setupBloom() {
@@ -267,7 +235,7 @@ export class VisualizerRenderer {
 
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.35,
+      0.32,
       0.30,
       0.85,
     );
@@ -292,7 +260,7 @@ export class VisualizerRenderer {
   }
 
   _updateParticleCloud(particles, moodState, theme) {
-    const { px, py, pz, life, size, hue, count } = particles;
+    const { px, py, pz, life, size, hue, doppler, count } = particles;
     const pri = theme.getPrimaryRGB(moodState.energy);
     const sec = theme.getSecondaryRGB(moodState.energy);
     const acc = theme.getAccentRGB(moodState.energy);
@@ -309,15 +277,26 @@ export class VisualizerRenderer {
       const src = hue[i] < 120 ? pri : hue[i] < 240 ? sec : acc;
       const alt = hue[i] < 120 ? sec : hue[i] < 240 ? acc : pri;
 
-      this._pColors[i3]     = lerp(src[0], alt[0], t);
-      this._pColors[i3 + 1] = lerp(src[1], alt[1], t);
-      this._pColors[i3 + 2] = lerp(src[2], alt[2], t);
+      let r = lerp(src[0], alt[0], t);
+      let g = lerp(src[1], alt[1], t);
+      let b = lerp(src[2], alt[2], t);
 
-      this._pSizes[i] = size[i] * (0.26 + moodState.energy * 0.16);
+      const dop = doppler[i] || 0;
+      if (dop > 0) {
+        b = Math.min(1.0, b + dop * 0.25);
+      } else if (dop < 0) {
+        r = Math.min(1.0, r - dop * 0.25);
+      }
+
+      this._pColors[i3]     = r;
+      this._pColors[i3 + 1] = g;
+      this._pColors[i3 + 2] = b;
+
+      this._pSizes[i] = size[i] * (0.24 + moodState.energy * 0.14);
       this._pLives[i] = life[i];
     }
 
-    this.particleMesh.material.uniforms.uAlpha.value = theme.particleAlpha;
+    this.particleMesh.material.uniforms.uAlpha.value = theme.particleAlpha * 0.95;
 
     this._pGeo.attributes.position.needsUpdate = true;
     this._pGeo.attributes.aColor.needsUpdate   = true;
@@ -336,12 +315,11 @@ export class VisualizerRenderer {
       const angle  = (i / FREQ_BARS) * Math.PI * 2;
       const rawInt = spectrum[i * step] ?? 0;
 
-      // Temporal EMA filter on spectrum bars to stop jittering/flickering
-      this._smoothedSpectrum[i] = lerp(this._smoothedSpectrum[i] || 0, rawInt, 0.22);
+      this._smoothedSpectrum[i] = lerp(this._smoothedSpectrum[i] || 0, rawInt, 0.18);
       const intensity = this._smoothedSpectrum[i];
 
       const innerR = FREQ_RADIUS;
-      const outerR = FREQ_RADIUS + intensity * 1.1;
+      const outerR = FREQ_RADIUS + intensity * 0.9;
 
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
@@ -373,7 +351,7 @@ export class VisualizerRenderer {
     for (let i = 0; i < WAVE_SEGS; i++) {
       const angle = (i / WAVE_SEGS) * Math.PI * 2;
       const w     = (waveform[i * step] ?? 0.5) - 0.5;
-      const r     = WAVE_RADIUS + w * 0.6;
+      const r     = WAVE_RADIUS + w * 0.5;
 
       this._wavePositions[i * 3]     = Math.cos(angle) * r;
       this._wavePositions[i * 3 + 1] = Math.sin(angle) * r;
@@ -383,52 +361,43 @@ export class VisualizerRenderer {
   }
 
   _updateCenterOrb(moodState, theme) {
-    // Smooth pulsation via beat envelope decay
-    const beatBonus = (moodState.beatEnvelope ?? 0) * 0.18 + moodState.energy * 0.20;
+    const beatBonus = (moodState.beatEnvelope ?? 0) * 0.12 + moodState.energy * 0.14;
     const targetScale = 1.0 + beatBonus;
 
-    this.orbMesh.scale.setScalar(lerp(this.orbMesh.scale.x, targetScale, 0.08));
-    this.accRing1.scale.setScalar(lerp(this.accRing1.scale.x, targetScale * 1.05, 0.08));
-    this.accRing2.scale.setScalar(lerp(this.accRing2.scale.x, targetScale * 1.15, 0.08));
+    this.orbMesh.scale.setScalar(lerp(this.orbMesh.scale.x, targetScale, 0.06));
 
-    // Smoothly color photon rings according to theme
     const [r, g, b] = theme.getPrimaryRGB(moodState.energy);
     const [r2, g2, b2] = theme.getSecondaryRGB(moodState.energy);
-    this.accRing1.material.color.setRGB(r, g, b);
-    this.accRing2.material.color.setRGB(r2, g2, b2);
 
-    // Smoothly tune specular reflection lights
     this.specLight1.color.setRGB(r, g, b);
     this.specLight2.color.setRGB(r2, g2, b2);
-    this.specLight1.intensity = 1.5 + moodState.energy * 0.5;
-    this.specLight2.intensity = 1.2 + moodState.energy * 0.4;
 
-    // Slow multi-axis rotation to slide tiny specular reflections across the obsidian sphere
-    this.orbMesh.rotation.x += 0.003 + moodState.speed * 0.005;
-    this.orbMesh.rotation.y += 0.005 + moodState.speed * 0.007;
+    this.specLight1.intensity = 1.6 + moodState.energy * 0.4;
+    this.specLight2.intensity = 1.2 + moodState.energy * 0.3;
 
-    this.accRing1.rotation.z += 0.004 + moodState.speed * 0.003;
-    this.accRing2.rotation.z -= 0.003 + moodState.speed * 0.002;
+    // Slow, smooth multi-axis rotation
+    this.orbMesh.rotation.x += 0.0015 + moodState.speed * 0.002;
+    this.orbMesh.rotation.y += 0.0025 + moodState.speed * 0.003;
   }
 
   _updateCamera(moodState, dt) {
     const t = this._time;
-    this._camTargetX = Math.sin(t * 0.08) * 0.3;
-    this._camTargetY = Math.cos(t * 0.05) * 0.2;
+    this._camTargetX = Math.sin(t * 0.05) * 0.2;
+    this._camTargetY = Math.cos(t * 0.03) * 0.15;
 
-    this.camera.position.x = lerp(this.camera.position.x, this._camTargetX, 0.02);
-    this.camera.position.y = lerp(this.camera.position.y, this._camTargetY, 0.02);
+    this.camera.position.x = lerp(this.camera.position.x, this._camTargetX, 0.015);
+    this.camera.position.y = lerp(this.camera.position.y, this._camTargetY, 0.015);
     this.camera.lookAt(0, 0, 0);
   }
 
   _updateBackground(moodState, theme) {
     const b = theme.bgBrightness ?? 0;
-    this.scene.background.setRGB(b * 0.3, b * 0.3, b * 0.5);
+    this.scene.background.setRGB(b * 0.2, b * 0.2, b * 0.4);
   }
 
   _updateBloom(theme) {
-    const targetStrength = Math.min(0.42, theme.bloomStrength);
-    this.bloomPass.strength = lerp(this.bloomPass.strength, targetStrength, 0.04);
+    const targetStrength = Math.min(0.35, theme.bloomStrength);
+    this.bloomPass.strength = lerp(this.bloomPass.strength, targetStrength, 0.03);
   }
 
   handleResize() {

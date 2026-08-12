@@ -1,121 +1,121 @@
 /**
  * NebulaVisualizer.js
- * 2D Canvas Audio Visualizer featuring warm nebula clouds,
- * audio-reactive sparkle particles, linear light beams, and multi-layered glowing glass sphere.
- * (All demo oscillators completely removed; audio driven directly via AudioEngine)
+ * iTunes-Style Obsidian Black Hole Visualizer (Yellowish-Orange Spectrum).
+ * Features a pure pitch-black ball with zero border highlights,
+ * real-time mirrored particle reflections, 360-degree radial filament rays,
+ * and soft floating bokeh particles in a warm radiant yellowish-orange color theme.
  */
 
-const COLORS = [
-  { r: 255, g: 107, b: 157 }, // pink
-  { r: 254, g: 202, b: 87 },  // gold
-  { r: 255, g: 159, b: 67 },  // orange
-  { r: 255, g: 236, b: 153 }, // soft yellow
-  { r: 255, g: 192, b: 203 }, // light pink
-  { r: 240, g: 147, b: 251 }, // magenta
-  { r: 200, g: 240, b: 255 }, // ice blue
+const YELLOW_ORANGE_PALETTE = [
+  { r: 255, g: 255, b: 240 }, // Sunlight White Heat
+  { r: 255, g: 220, b: 90 },  // Radiant Gold
+  { r: 255, g: 180, b: 40 },  // Solar Yellow-Orange
+  { r: 255, g: 140, b: 20 },  // Warm Amber
+  { r: 255, g: 110, b: 15 },  // Warm Tangerine
+  { r: 240, g: 195, b: 70 }   // Warm Solar Glow
 ];
 
-class Particle {
-  constructor(cx, cy) {
-    this.reset(cx, cy);
-    this.life = Math.random(); // pre-warm
+function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+function rng(lo, hi) { return lo + Math.random() * (hi - lo); }
+
+class BokehParticle {
+  constructor(cx, cy, solarR) {
+    this.reset(cx, cy, solarR, true);
   }
 
-  reset(cx, cy) {
-    const angle = Math.random() * Math.PI * 2;
-    const spread = Math.random() * 0.3 + 0.02;
-    this.x = cx;
-    this.y = cy;
-    this.vx = Math.cos(angle) * spread;
-    this.vy = Math.sin(angle) * spread;
-    this.life = 1;
-    this.decay = Math.random() * 0.003 + 0.001;
-    this.size = Math.random() * 3 + 1;
-    this.color = COLORS[Math.floor(Math.random() * COLORS.length)];
-    this.distance = 0;
-    this.maxDist = Math.random() * 300 + 150;
-    this.wobble = Math.random() * Math.PI * 2;
-    this.wobbleSpeed = Math.random() * 0.05 + 0.02;
-    this.brightness = Math.random() * 0.5 + 0.5;
+  reset(cx, cy, solarR, prewarm = false) {
+    this.angle = rng(0, Math.PI * 2);
+    this.baseDist = rng(solarR * 0.9, solarR * 3.8);
+    this.dist = this.baseDist;
+
+    this.radialSpeed = rng(0.15, 0.7);
+    this.orbitSpeed = rng(-0.004, 0.004);
+
+    this.life = prewarm ? rng(0.1, 1.0) : 1.0;
+    this.maxLife = rng(4.0, 12.0);
+    this.decay = 1 / (this.maxLife * 60);
+
+    this.radius = rng(1.5, 6.5);
+    this.color = YELLOW_ORANGE_PALETTE[Math.floor(Math.random() * YELLOW_ORANGE_PALETTE.length)];
+    this.pulsePhase = rng(0, Math.PI * 2);
+    this.pulseFreq = rng(2, 8);
   }
 
-  update(energy, cx, cy) {
-    const speedMult = 1 + energy * 3;
-    this.x += this.vx * speedMult;
-    this.y += this.vy * speedMult;
-    this.distance += Math.sqrt(this.vx * this.vx + this.vy * this.vy) * speedMult;
-
-    this.wobble += this.wobbleSpeed;
-    this.x += Math.sin(this.wobble) * 0.5;
-    this.y += Math.cos(this.wobble) * 0.5;
-
+  update(audioData, cx, cy, solarR, dt) {
     this.life -= this.decay;
-    this.size *= 0.995;
+    this.angle += this.orbitSpeed * (1 + audioData.midEnergy * 1.2);
+    this.dist += this.radialSpeed * (1 + audioData.bassEnergy * 1.5);
+    this.pulsePhase += this.pulseFreq * dt;
 
-    if (this.life <= 0 || this.distance > this.maxDist || this.size < 0.3) {
-      this.reset(cx, cy);
-      this.life = 0;
+    if (this.life <= 0 || this.dist > Math.max(cx, cy) * 1.6) {
+      this.reset(cx, cy, solarR);
     }
   }
 
-  draw(ctx, energy) {
+  draw(ctx, audioData, cx, cy) {
     if (this.life <= 0) return;
-    const alpha = this.life * this.brightness * (0.6 + energy * 0.4);
-    const { r, g, b } = this.color;
 
+    const x = cx + Math.cos(this.angle) * this.dist;
+    const y = cy + Math.sin(this.angle) * this.dist;
+
+    const pulse = 0.7 + 0.3 * Math.sin(this.pulsePhase);
+    const alpha = this.life * pulse * (0.45 + audioData.energy * 0.5);
+    const r = this.radius * pulse * (1 + audioData.trebleEnergy * 0.6);
+    const { r: cr, g: cg, b: cb } = this.color;
+
+    // Soft Gaussian Bokeh Orb (Yellowish-Orange)
+    const outerR = Math.max(2.0, r * 3.0);
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, outerR);
+    grad.addColorStop(0, `rgba(255, 255, 255, ${alpha * 0.95})`);
+    grad.addColorStop(0.35, `rgba(${cr}, ${cg}, ${cb}, ${alpha * 0.78})`);
+    grad.addColorStop(0.70, `rgba(${cr}, ${cg}, ${cb}, ${alpha * 0.25})`);
+    grad.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, 0)`);
+
+    ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.arc(this.x, this.y, this.size * (1 + energy), 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(${r},${g},${b},${alpha})`;
+    ctx.arc(x, y, outerR, 0, Math.PI * 2);
     ctx.fill();
   }
 }
 
-class Beam {
-  constructor() {
-    this.reset();
-    this.life = Math.random() * (this.maxLife || 0.5);
+class RadialRayFilament {
+  constructor(solarR) {
+    this.reset(solarR);
   }
 
-  reset() {
-    this.angle = Math.random() * Math.PI * 2;
-    this.width = Math.random() * 2 + 0.5;
-    this.length = Math.random() * 200 + 100;
-    this.life = Math.random() * 0.5 + 0.5;
-    this.maxLife = this.life;
-    this.decay = Math.random() * 0.005 + 0.002;
-    this.color = COLORS[Math.floor(Math.random() * COLORS.length)];
-    this.curvature = (Math.random() - 0.5) * 0.02;
+  reset(solarR) {
+    this.angle = rng(0, Math.PI * 2);
+    this.length = rng(solarR * 1.2, solarR * 3.6);
+    this.width = rng(0.4, 1.8);
+    this.speed = rng(0.001, 0.005);
+    this.color = YELLOW_ORANGE_PALETTE[Math.floor(Math.random() * YELLOW_ORANGE_PALETTE.length)];
+    this.opacity = rng(0.15, 0.45);
   }
 
-  update(energy) {
-    this.life -= this.decay;
-    this.angle += this.curvature * (1 + energy);
-    if (this.life <= 0) {
-      this.reset();
-      this.life = 0;
-    }
+  update(audioData, dt) {
+    this.angle += this.speed * (1 + audioData.midEnergy);
   }
 
-  draw(ctx, energy, cx, cy) {
-    if (this.life <= 0) return;
-    const alpha = (this.life / this.maxLife) * 0.15 * (0.5 + energy);
-    const len = this.length * (1 + energy * 2);
+  draw(ctx, audioData, cx, cy, solarR) {
+    const alpha = this.opacity * (0.5 + audioData.energy * 0.6);
+    const len = this.length * (1 + audioData.bassEnergy * 0.4 + audioData.trebleEnergy * 0.3);
 
+    const x1 = cx + Math.cos(this.angle) * (solarR * 0.85);
+    const y1 = cy + Math.sin(this.angle) * (solarR * 0.85);
     const x2 = cx + Math.cos(this.angle) * len;
     const y2 = cy + Math.sin(this.angle) * len;
 
-    const grad = ctx.createLinearGradient(cx, cy, x2, y2);
     const { r, g, b } = this.color;
-
-    grad.addColorStop(0, `rgba(${r},${g},${b},${alpha})`);
-    grad.addColorStop(0.5, `rgba(${r},${g},${b},${alpha * 0.5})`);
-    grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    const grad = ctx.createLinearGradient(x1, y1, x2, y2);
+    grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${alpha * 0.8})`);
+    grad.addColorStop(0.5, `rgba(${r}, ${g}, ${b}, ${alpha * 0.4})`);
+    grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
 
     ctx.beginPath();
-    ctx.moveTo(cx, cy);
+    ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
     ctx.strokeStyle = grad;
-    ctx.lineWidth = this.width * (1 + energy * 2);
+    ctx.lineWidth = this.width * (1 + audioData.midEnergy * 1.2);
     ctx.lineCap = 'round';
     ctx.stroke();
   }
@@ -131,16 +131,15 @@ export class NebulaVisualizer {
     this.cx = 0;
     this.cy = 0;
     this.time = 0;
+    this.solarR = 70;
 
     this.particles = [];
-    this.beams = [];
-    this.maxParticles = 400;
-    this.maxBeams = 60;
+    this.rays = [];
+    this.maxParticles = 220;
+    this.maxRays = 120;
 
     this.handleResize();
     window.addEventListener('resize', () => this.handleResize());
-
-    this.initPools();
   }
 
   handleResize() {
@@ -157,142 +156,206 @@ export class NebulaVisualizer {
 
     this.cx = this.W / 2;
     this.cy = this.H / 2;
+    this.solarR = Math.min(this.W, this.H) * 0.11;
+
+    this.initPools();
   }
 
   initPools() {
     this.particles = [];
     for (let i = 0; i < this.maxParticles; i++) {
-      this.particles.push(new Particle(this.cx, this.cy));
+      this.particles.push(new BokehParticle(this.cx, this.cy, this.solarR));
     }
 
-    this.beams = [];
-    for (let i = 0; i < this.maxBeams; i++) {
-      this.beams.push(new Beam());
+    this.rays = [];
+    for (let i = 0; i < this.maxRays; i++) {
+      this.rays.push(new RadialRayFilament(this.solarR));
     }
   }
 
   computeAudioEnergies(audioEngine) {
-    if (!audioEngine) return { energy: 0.1, bassEnergy: 0.1 };
+    if (!audioEngine) {
+      return { energy: 0.1, bassEnergy: 0.1, midEnergy: 0.1, trebleEnergy: 0.1, level: 0.1 };
+    }
 
     const spectrum = audioEngine.getSpectrum();
-    if (!spectrum || !spectrum.length) return { energy: 0.1, bassEnergy: 0.1 };
-
-    const start = Math.floor(spectrum.length * 0.15);
-    const end = Math.floor(spectrum.length * 0.75);
-    let sumMid = 0;
-    for (let i = start; i < end; i++) {
-      sumMid += spectrum[i];
+    const waveform = audioEngine.getWaveform();
+    if (!spectrum || !spectrum.length) {
+      return { energy: 0.1, bassEnergy: 0.1, midEnergy: 0.1, trebleEnergy: 0.1, level: 0.1 };
     }
-    const energy = Math.min(1, (sumMid / (end - start)) * 2.2);
 
-    const bassEnd = Math.floor(spectrum.length * 0.12);
+    const len = spectrum.length;
+
+    const bassEnd = Math.floor(len * 0.12);
     let sumBass = 0;
-    for (let i = 0; i < bassEnd; i++) {
-      sumBass += spectrum[i];
-    }
+    for (let i = 0; i < bassEnd; i++) sumBass += spectrum[i];
     const bassEnergy = Math.min(1, (sumBass / (bassEnd || 1)) * 2.0);
 
-    return { energy, bassEnergy };
-  }
+    const midEnd = Math.floor(len * 0.50);
+    let sumMid = 0;
+    for (let i = bassEnd; i < midEnd; i++) sumMid += spectrum[i];
+    const midEnergy = Math.min(1, (sumMid / (midEnd - bassEnd || 1)) * 2.0);
 
-  drawNebulaClouds(energy) {
-    const ctx = this.ctx;
-    const time = this.time * 0.2;
-    for (let i = 0; i < 5; i++) {
-      const nx = this.cx + Math.sin(time + i * 1.5) * 150;
-      const ny = this.cy + Math.cos(time * 0.7 + i * 2) * 100;
-      const nr = 200 + Math.sin(time * 0.5 + i) * 50;
+    let sumTreble = 0;
+    for (let i = midEnd; i < len; i++) sumTreble += spectrum[i];
+    const trebleEnergy = Math.min(1, (sumTreble / (len - midEnd || 1)) * 2.5);
 
-      const grad = ctx.createRadialGradient(nx, ny, 0, nx, ny, nr);
-      const alpha = 0.015 + energy * 0.02;
-      grad.addColorStop(0, `rgba(100, 50, 150, ${alpha})`);
-      grad.addColorStop(0.5, `rgba(150, 80, 120, ${alpha * 0.5})`);
-      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, this.W, this.H);
+    let rms = 0;
+    if (waveform && waveform.length) {
+      for (let i = 0; i < waveform.length; i++) {
+        const v = waveform[i] - 0.5;
+        rms += v * v;
+      }
+      rms = Math.sqrt(rms / waveform.length);
     }
+
+    const energy = Math.min(1, bassEnergy * 0.45 + midEnergy * 0.35 + trebleEnergy * 0.20);
+
+    return {
+      energy,
+      bassEnergy,
+      midEnergy,
+      trebleEnergy,
+      level: clamp(rms * 2.2, 0, 1)
+    };
   }
 
-  drawSphere(energy, bassEnergy) {
+  drawBackground(audioData) {
+    const ctx = this.ctx;
+
+    // Deep Atmospheric Space Background (Warm Charcoal / Soft Amber Haze)
+    ctx.fillStyle = '#060508';
+    ctx.fillRect(0, 0, this.W, this.H);
+
+    let bgGrad = ctx.createRadialGradient(this.cx, this.cy, 0, this.cx, this.cy, Math.max(this.W, this.H) * 0.75);
+    bgGrad.addColorStop(0, 'rgba(35, 25, 18, 0.45)');
+    bgGrad.addColorStop(0.4, 'rgba(22, 16, 12, 0.35)');
+    bgGrad.addColorStop(0.8, 'rgba(10, 7, 6, 0.85)');
+    bgGrad.addColorStop(1, 'rgba(4, 3, 4, 1)');
+
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, this.W, this.H);
+  }
+
+  drawDarkObsidianOrb(audioData) {
     const ctx = this.ctx;
     const cx = this.cx;
     const cy = this.cy;
-    const baseRadius = Math.min(this.W, this.H) * 0.08 + bassEnergy * 25;
+    const { energy, bassEnergy, level } = audioData;
 
-    // Outer corona glow
-    const coronaGrad = ctx.createRadialGradient(cx, cy, baseRadius * 0.5, cx, cy, baseRadius * 4);
-    coronaGrad.addColorStop(0, `rgba(255, 200, 150, ${0.1 + energy * 0.15})`);
-    coronaGrad.addColorStop(0.3, `rgba(255, 150, 200, ${0.05 + energy * 0.08})`);
-    coronaGrad.addColorStop(1, 'rgba(255, 100, 150, 0)');
+    const R = this.solarR * (1 + bassEnergy * 0.12);
 
-    ctx.fillStyle = coronaGrad;
-    ctx.fillRect(0, 0, this.W, this.H);
+    // 1. Soft Ambient Yellowish-Orange Outer Corona Halo
+    ctx.globalCompositeOperation = 'lighter';
+    const halo = ctx.createRadialGradient(cx, cy, R * 0.5, cx, cy, R * 2.4);
+    halo.addColorStop(0, `rgba(255, 190, 90, ${0.16 + energy * 0.16})`);
+    halo.addColorStop(0.4, `rgba(240, 130, 40, ${0.08 + energy * 0.10})`);
+    halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * 2.4, 0, Math.PI * 2);
+    ctx.fill();
 
-    // Transparent glass sphere shell
-    for (let i = 3; i >= 0; i--) {
-      const r = baseRadius + i * 8;
-      const alpha = 0.03 + (3 - i) * 0.02;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(255, 220, 200, ${alpha + energy * 0.05})`;
-      ctx.fill();
+    // 2. Pure Pitch Dark Black Hole Orb (COMPLETELY BLACK - NO BORDER HIGHLIGHT STROKE)
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#000000';
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. REAL-TIME BLURRY SURFACE REFLECTIONS INSIDE SPHERE (NO STATIC BORDER)
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * 0.97, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.globalCompositeOperation = 'lighter';
+
+    const reflectionDimming = 0.45 + level * 0.55;
+
+    // Real-time particle glint reflections (Yellowish-Orange)
+    for (const p of this.particles) {
+      if (p.life <= 0) continue;
+
+      const px = cx + Math.cos(p.angle) * p.dist;
+      const py = cy + Math.sin(p.angle) * p.dist;
+
+      const dx = px - cx;
+      const dy = py - cy;
+      const D = Math.sqrt(dx * dx + dy * dy) || 1e-4;
+
+      if (D > R * 0.8) {
+        const refRatio = Math.pow(R / D, 0.85);
+        const refX = cx + (dx / D) * (R * refRatio * 0.85);
+        const refY = cy + (dy / D) * (R * refRatio * 0.85);
+
+        const pulse = 0.7 + 0.3 * Math.sin(p.pulsePhase);
+        const refAlpha = p.life * pulse * reflectionDimming * 0.35 * (R / D);
+        const refBlurRadius = Math.max(1.5, p.radius * refRatio * 2.8);
+        const { r: cr, g: cg, b: cb } = p.color;
+
+        const refGrad = ctx.createRadialGradient(refX, refY, 0, refX, refY, refBlurRadius);
+        refGrad.addColorStop(0, `rgba(255, 255, 255, ${refAlpha * 0.9})`);
+        refGrad.addColorStop(0.4, `rgba(${cr}, ${cg}, ${cb}, ${refAlpha * 0.6})`);
+        refGrad.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, 0)`);
+
+        ctx.fillStyle = refGrad;
+        ctx.beginPath();
+        ctx.arc(refX, refY, refBlurRadius, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
-    // Inner bright core
-    const coreGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, baseRadius * 0.6);
-    coreGrad.addColorStop(0, `rgba(255, 255, 240, ${0.9 + energy * 0.1})`);
-    coreGrad.addColorStop(0.4, `rgba(255, 220, 180, ${0.5 + energy * 0.2})`);
-    coreGrad.addColorStop(1, 'rgba(255, 180, 150, 0)');
+    // Real-time ray reflections inside sphere boundary
+    for (const r of this.rays) {
+      const angle = r.angle;
+      const refX1 = cx + Math.cos(angle) * (R * 0.3);
+      const refY1 = cy + Math.sin(angle) * (R * 0.3);
+      const refX2 = cx + Math.cos(angle) * (R * 0.9);
+      const refY2 = cy + Math.sin(angle) * (R * 0.9);
 
-    ctx.beginPath();
-    ctx.arc(cx, cy, baseRadius * 0.8, 0, Math.PI * 2);
-    ctx.fillStyle = coreGrad;
-    ctx.fill();
+      const refAlpha = r.opacity * reflectionDimming * 0.25;
+      const { r: cr, g: cg, b: cb } = r.color;
 
-    // Glass surface reflection highlight
-    ctx.beginPath();
-    ctx.ellipse(cx - baseRadius * 0.25, cy - baseRadius * 0.25, baseRadius * 0.2, baseRadius * 0.12, -Math.PI / 4, 0, Math.PI * 2);
-    ctx.fillStyle = `rgba(255, 255, 255, ${0.3 + energy * 0.2})`;
-    ctx.fill();
+      const rGrad = ctx.createLinearGradient(refX1, refY1, refX2, refY2);
+      rGrad.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, 0)`);
+      rGrad.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, ${refAlpha})`);
 
-    // Rim light
-    ctx.beginPath();
-    ctx.arc(cx, cy, baseRadius + 2, 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(255, 200, 220, ${0.2 + energy * 0.3})`;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(refX1, refY1);
+      ctx.lineTo(refX2, refY2);
+      ctx.strokeStyle = rGrad;
+      ctx.lineWidth = r.width * 1.5;
+      ctx.stroke();
+    }
+
+    ctx.restore();
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   render(audioEngine, moodState, themeController, dt = 0.016) {
     this.time += dt;
-    const { energy, bassEnergy } = this.computeAudioEnergies(audioEngine);
+    const audioData = this.computeAudioEnergies(audioEngine);
     const ctx = this.ctx;
 
-    // Clear with fade for trails
-    ctx.fillStyle = 'rgba(10, 10, 15, 0.25)';
-    ctx.fillRect(0, 0, this.W, this.H);
+    // 1. Organic Haze Background
+    this.drawBackground(audioData);
 
-    // Additive blending for light effects
+    // 2. Additive Luminescence for Rays & Bokeh Orbs
     ctx.globalCompositeOperation = 'lighter';
 
-    this.drawNebulaClouds(energy);
-
-    // Draw beams
-    for (const b of this.beams) {
-      b.update(energy);
-      b.draw(ctx, energy, this.cx, this.cy);
+    // 360-Degree Radial Filament Rays
+    for (const r of this.rays) {
+      r.update(audioData, dt);
+      r.draw(ctx, audioData, this.cx, this.cy, this.solarR);
     }
 
-    // Draw particles
+    // Soft Glowing Bokeh Particles
     for (const p of this.particles) {
-      p.update(energy, this.cx, this.cy);
-      p.draw(ctx, energy);
+      p.update(audioData, this.cx, this.cy, this.solarR, dt);
+      p.draw(ctx, audioData, this.cx, this.cy);
     }
 
-    // Draw central sphere
-    this.drawSphere(energy, bassEnergy);
-
-    ctx.globalCompositeOperation = 'source-over';
+    // 3. Completely Pitch-Black Hole Orb with Real-Time Blurry Reflections (NO BORDER HIGHLIGHT)
+    this.drawDarkObsidianOrb(audioData);
   }
 }

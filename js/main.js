@@ -10,6 +10,7 @@ import { ThemeController }    from './ThemeController.js';
 import { VisualizerRenderer } from './VisualizerRenderer.js';
 import { CoronaVisualizer }   from './CoronaVisualizer.js';
 import { NebulaVisualizer }   from './NebulaVisualizer.js';
+import { NebulaVisualizer2 }  from './NebulaVisualizer2.js';
 
 /* ── DOM Elements ────────────────────────────────────────────── */
 const canvas3D     = document.getElementById('visualizer-canvas-3d');
@@ -42,6 +43,7 @@ const theme      = new ThemeController();
 const renderer3D = new VisualizerRenderer(canvas3D);
 const coronaViz  = new CoronaVisualizer(canvas2D);
 const nebulaViz  = new NebulaVisualizer(canvas2D);
+const nebulaViz2 = new NebulaVisualizer2(canvas2D);
 
 /* ── State ───────────────────────────────────────────────────── */
 let running       = false;
@@ -63,6 +65,7 @@ function setVisualizerMode(mode) {
     canvas3D?.classList.remove('active');
     if (mode === 'corona') coronaViz.handleResize();
     if (mode === 'nebula') nebulaViz.handleResize();
+    if (mode === 'nebula2') nebulaViz2.handleResize();
   }
 }
 
@@ -74,6 +77,7 @@ window.addEventListener('resize', () => {
   renderer3D.handleResize();
   coronaViz.handleResize();
   nebulaViz.handleResize();
+  nebulaViz2.handleResize();
 });
 
 /* ── Mini Viz Bars Setup ────────────────────────────────────── */
@@ -137,6 +141,8 @@ function loop(now) {
     coronaViz.render(audio, moodState, theme, dt);
   } else if (activeVizMode === 'nebula') {
     nebulaViz.render(audio, moodState, theme, dt);
+  } else if (activeVizMode === 'nebula2') {
+    nebulaViz2.render(audio, moodState, theme, dt);
   }
 
   // Update HUD & mini viz
@@ -182,7 +188,7 @@ function startVisualizer() {
 
 function setPlayingState(playing) {
   isPlaying = playing;
-  if (playBtn) playBtn.textContent = playing ? '⏸ Pause' : '▶ Play';
+  if (playBtn) playBtn.textContent = playing ? 'Pause' : 'Play';
 }
 
 /* ── Controls & Audio Load Handlers ──────────────────────────── */
@@ -197,7 +203,7 @@ btnMic?.addEventListener('click', async () => {
     setPlayingState(true);
     startVisualizer();
   } catch (err) {
-    btnMic.textContent = `❌ ${err.message}`;
+    btnMic.textContent = err.message;
     if (statusEl) statusEl.textContent = `Mic Error: ${err.message}`;
     setTimeout(() => { btnMic.textContent = 'Microphone'; }, 3000);
   }
@@ -214,7 +220,7 @@ async function loadAudioFile(file) {
     setPlayingState(true);
     startVisualizer();
   } catch (err) {
-    if (startHint) startHint.textContent = `❌ ${err.message}`;
+    if (startHint) startHint.textContent = err.message;
     if (statusEl) statusEl.textContent = `Playback error: ${err.message}`;
   }
 }

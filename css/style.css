@@ -185,12 +185,19 @@ html, body {
 }
 
 #hud-toggle .chevron {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
   opacity: 0.75;
   transition: transform 0.25s ease;
+  margin-right: 4px;
 }
 
 #hud.expanded #hud-toggle .chevron {
-  transform: rotate(180deg);
+  transform: rotate(-135deg);
 }
 
 #hud-body {
