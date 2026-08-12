@@ -33,6 +33,11 @@ export class MoodAnalyzer {
     this._centroidHistory = [];
     this._centroidMax = 8000;
 
+    this.smoothedEnergy = 0.0;
+    this.smoothedBrightness = 0.0;
+    this.smoothedFlux = 0.0;
+    this.beatEnvelope = 0.0;
+
     this._featurePeaks = {
       energy: 0.08,
       zcr: 40,
@@ -41,8 +46,14 @@ export class MoodAnalyzer {
     };
   }
 
-  update(features, audioEngine) {
+  update(features, audioEngine, dt = 0.016) {
     if (!features) return;
+
+    if (audioEngine?.isBeat) {
+      this.beatEnvelope = 1.0;
+    } else {
+      this.beatEnvelope = Math.max(0, this.beatEnvelope * Math.exp(-(dt || 0.016) * 7.5));
+    }
 
     const vec = this._buildVector(features);
 
@@ -106,15 +117,24 @@ export class MoodAnalyzer {
     const scores = this.scores;
     const s = this._smoothed;
 
+    const rawEnergy = clamp(s[0]);
+    this.smoothedEnergy = this.smoothedEnergy * 0.88 + rawEnergy * 0.12;
+
+    const rawBrightness = clamp(s[2]);
+    this.smoothedBrightness = this.smoothedBrightness * 0.88 + rawBrightness * 0.12;
+
+    const rawFlux = clamp(s[3]);
+    this.smoothedFlux = this.smoothedFlux * 0.88 + rawFlux * 0.12;
+
     return {
       mood:         this.mood,
       confidence:   this.confidence,
       scores:       { ...scores },
 
-      energy:       clamp(s[0]),
+      energy:       this.smoothedEnergy,
       noisiness:    clamp(s[1]),
-      brightness:   clamp(s[2]),
-      flux:         clamp(s[3]),
+      brightness:   this.smoothedBrightness,
+      flux:         this.smoothedFlux,
       warmth:       clamp(scores.energetic + scores.aggressive * 0.5 - scores.calm * 0.3),
       mysticism:    clamp(scores.mysterious + scores.melancholic * 0.5),
       euphoria:     clamp(scores.euphoric),
@@ -129,6 +149,7 @@ export class MoodAnalyzer {
 
       bpm: audioEngine?.bpm ?? 0,
       beatPulse: audioEngine?.isBeat ? 1 : 0,
+      beatEnvelope: this.beatEnvelope,
     };
   }
 

@@ -133,7 +133,7 @@ function startVisualizer() {
 
   startScreen?.classList.add('hidden');
   hud?.classList.add('visible');
-  setHudExpanded(true);
+  setHudExpanded(false);
 
   requestAnimationFrame(loop);
 }

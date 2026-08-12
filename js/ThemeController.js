@@ -90,18 +90,19 @@ export class ThemeController {
     const mood  = moodState.mood ?? 'calm';
     const theme = THEMES[mood] ?? THEMES.calm;
 
-    const t = this._blendRate * (1 + moodState.flux * 2);
+    const t = 0.015; // Smooth fixed lerp rate for seamless color flow
 
-    this.bloomStrength = lerp(this.bloomStrength, theme.bloomStr * (1 + moodState.energy * 0.22), t);
+    const targetBloom = Math.min(0.48, theme.bloomStr * 0.5 + moodState.energy * 0.12);
+    this.bloomStrength = lerp(this.bloomStrength, targetBloom, 0.03);
     this.particleAlpha = lerp(this.particleAlpha, theme.particleAlpha, t);
     this.trailDecay    = lerp(this.trailDecay,    theme.trailDecay,    t);
-    this.bgBrightness  = lerp(this.bgBrightness,  moodState.energy * 0.04, 0.05);
+    this.bgBrightness  = lerp(this.bgBrightness,  moodState.energy * 0.02, 0.02);
     this.targetHue     = lerp(this.targetHue,     theme.targetHue,    t * 0.5);
 
     for (let i = 0; i < 3; i++) {
       this.colours[i][0] = lerpHue(this.colours[i][0], theme.hue[i], t);
       this.colours[i][1] = lerp(this.colours[i][1], theme.sat[i], t);
-      this.colours[i][2] = lerp(this.colours[i][2], theme.lit[i] + moodState.brightness * 0.08, t);
+      this.colours[i][2] = lerp(this.colours[i][2], theme.lit[i] + moodState.brightness * 0.04, t);
     }
   }
 
