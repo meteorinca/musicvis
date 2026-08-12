@@ -3,567 +3,114 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Milky Way Visualizer</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    
-    body {
-      background: #05020a;
-      overflow: hidden;
-      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-      color: #fff;
+  <title>Milky Way 3D Visualizer — ML-Powered Music Experience</title>
+  <meta name="description" content="ML-powered 3D music visualizer with real-time mood detection, audio reactivity, and physics-driven particle visuals.">
+
+  <!-- Static importmap for GitHub Pages compatibility -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.162.0/build/three.module.js",
+      "three/examples/jsm/": "https://unpkg.com/three@0.162.0/examples/jsm/",
+      "three/addons/": "https://unpkg.com/three@0.162.0/examples/jsm/",
+      "meyda": "https://esm.sh/meyda@5.6.0"
     }
-    
-    canvas {
-      display: block;
-      position: fixed;
-      top: 0; left: 0;
-    }
-    
-    /* Glassmorphism UI */
-    .ui {
-      position: fixed;
-      top: 0; left: 0; right: 0;
-      padding: 18px 24px;
-      display: flex;
-      gap: 14px;
-      align-items: center;
-      background: rgba(10, 5, 25, 0.4);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-bottom: 1px solid rgba(255,255,255,0.06);
-      z-index: 100;
-      flex-wrap: wrap;
-    }
-    
-    .ui h1 {
-      font-size: 16px;
-      font-weight: 300;
-      letter-spacing: 3px;
-      text-transform: uppercase;
-      margin-right: auto;
-      background: linear-gradient(90deg, #fff 0%, #00d4ff 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-    
-    .ui button, .ui select, .ui input[type="file"] {
-      background: rgba(255,255,255,0.06);
-      border: 1px solid rgba(255,255,255,0.12);
-      color: rgba(255,255,255,0.9);
-      padding: 8px 18px;
-      border-radius: 24px;
-      cursor: pointer;
-      font-size: 13px;
-      transition: all 0.25s ease;
-      outline: none;
-    }
-    
-    .ui button:hover, .ui select:hover {
-      background: rgba(255,255,255,0.12);
-      border-color: rgba(0, 212, 255, 0.5);
-      transform: translateY(-1px);
-    }
-    
-    .ui button:active { transform: translateY(0); }
-    
-    .ui select option { background: #0a0519; color: #fff; }
-    
-    .ui input[type="file"] { padding: 6px 14px; font-size: 12px; max-width: 180px; }
-    
-    .ui input[type="range"] {
-      -webkit-appearance: none;
-      width: 90px;
-      height: 4px;
-      border-radius: 2px;
-      background: rgba(255,255,255,0.15);
-      outline: none;
-    }
-    
-    .ui input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      width: 14px; height: 14px;
-      border-radius: 50%;
-      background: #00d4ff;
-      cursor: pointer;
-      box-shadow: 0 0 10px rgba(0,212,255,0.4);
-    }
-    
-    .vol-label {
-      font-size: 11px;
-      color: rgba(255,255,255,0.4);
-      margin-left: -8px;
-    }
-    
-    .status {
-      position: fixed;
-      bottom: 22px; left: 24px;
-      font-size: 12px;
-      color: rgba(255,255,255,0.35);
-      z-index: 100;
-      letter-spacing: 0.5px;
-    }
-    
-    .mini-viz {
-      position: fixed;
-      bottom: 22px; right: 24px;
-      display: flex;
-      gap: 3px;
-      align-items: flex-end;
-      height: 24px;
-      z-index: 100;
-    }
-    
-    .mini-viz .bar {
-      width: 3px;
-      border-radius: 2px;
-      background: linear-gradient(to top, #00d4ff, #ff00a0);
-      transition: height 0.08s ease;
-      opacity: 0.7;
-    }
-    
-    .hint {
-      position: fixed;
-      top: 50%; left: 50%;
-      transform: translate(-50%, -50%);
-      text-align: center;
-      color: rgba(255,255,255,0.25);
-      font-size: 14px;
-      pointer-events: none;
-      z-index: 50;
-      letter-spacing: 1px;
-      line-height: 1.8;
-    }
-  </style>
+  }
+  </script>
+
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
-  <div class="ui">
-    <h1>Milky Way</h1>
-    <select id="songSelect">
-      <option value="">Select track...</option>
-      <option value="music/song1.mp3">Song 1</option>
-      <option value="music/song2.mp3">Song 2</option>
-      <option value="music/song3.mp3">Song 3</option>
-      <option value="music/song4.mp3">Song 4</option>
-      <option value="music/song5.mp3">Song 5</option>
-    </select>
-    <input type="file" id="fileInput" accept="audio/*" title="Or load local file">
-    <button id="playBtn">▶ Play</button>
-    <input type="range" id="volume" min="0" max="100" value="70">
-    <span class="vol-label">VOL</span>
+  <div id="app">
+    <!-- WebGL Canvas -->
+    <canvas id="visualizer-canvas"></canvas>
+
+    <!-- Glassmorphism Top Control Bar -->
+    <div class="ui">
+      <h1>Milky Way 3D</h1>
+
+      <select id="songSelect" title="Select preset track">
+        <option value="">Select track...</option>
+        <option value="music/song1.mp3">Song 1</option>
+        <option value="music/song2.mp3">Song 2</option>
+        <option value="music/song3.mp3">Song 3</option>
+        <option value="music/song4.mp3">Song 4</option>
+        <option value="music/song5.mp3">Song 5</option>
+      </select>
+
+      <label class="btn-upload" title="Upload local audio file">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M9 18V5l12-2v13"/>
+          <circle cx="6" cy="18" r="3"/>
+          <circle cx="18" cy="16" r="3"/>
+        </svg>
+        File
+        <input type="file" id="topFileInput" accept="audio/*">
+      </label>
+
+      <button id="playBtn">▶ Play</button>
+
+      <input type="range" id="volume" min="0" max="100" value="75" title="Volume control">
+      <span class="vol-label">VOL</span>
+    </div>
+
+    <!-- Collapsible HUD Stats Overlay -->
+    <div id="hud">
+      <button id="hud-toggle" type="button" aria-expanded="true" aria-controls="hud-body">
+        <span>Audio Insights</span>
+        <span class="chevron">▾</span>
+      </button>
+      <div id="hud-body">
+        <div id="mood-display">
+          <span id="mood-label">MOOD</span>
+          <span id="mood-value">Calm</span>
+        </div>
+        <div id="energy-bar-container">
+          <div id="energy-bar"></div>
+        </div>
+        <div id="bpm-display">
+          <span id="bpm-label">BPM</span>
+          <span id="bpm-value">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Status Bar & Mini Frequency Visualizer -->
+    <div class="status" id="status">Ready — select a track, pick a file, or click Microphone</div>
+    <div class="mini-viz" id="miniViz"></div>
+
+    <!-- Start Screen Overlay -->
+    <div id="start-screen">
+      <div id="start-content">
+        <h1>MILKY WAY 3D</h1>
+        <p>ML-powered music visualizer with real-time mood detection and physics-driven particle visuals</p>
+        <div id="input-options">
+          <button id="btn-mic" class="input-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+              <line x1="12" y1="19" x2="12" y2="23"/>
+              <line x1="8" y1="23" x2="16" y2="23"/>
+            </svg>
+            Microphone
+          </button>
+
+          <label id="btn-file" class="input-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 18V5l12-2v13"/>
+              <circle cx="6" cy="18" r="3"/>
+              <circle cx="18" cy="16" r="3"/>
+            </svg>
+            Audio File
+            <input type="file" id="file-input" accept="audio/*">
+          </label>
+        </div>
+        <p id="start-hint">Or drop any MP3 / audio file anywhere on the screen</p>
+      </div>
+    </div>
   </div>
 
-  <div class="status" id="status">Ready — select a track or drop an MP3</div>
-  <div class="mini-viz" id="miniViz"></div>
-  
-  <div class="hint" id="hint">
-    Select a song to begin<br>
-    <span style="font-size:11px;opacity:0.6">Space to play/pause</span>
-  </div>
-
-  <canvas id="canvas"></canvas>
-
-  <script>
-    /* ========== SETUP ========== */
-    const canvas = document.getElementById('canvas');
-    const ctx = canvas.getContext('2d', { alpha: false });
-    let W, H, CX, CY;
-
-    function resize() {
-      W = canvas.width = window.innerWidth;
-      H = canvas.height = window.innerHeight;
-      CX = W / 2;
-      CY = H / 2;
-    }
-    window.addEventListener('resize', resize);
-    resize();
-
-    /* ========== AUDIO ========== */
-    const audio = new Audio();
-    audio.crossOrigin = 'anonymous';
-    let audioCtx, analyser, source, gainNode, dataArray;
-    let isPlaying = false;
-
-    function initAudio() {
-      if (audioCtx) return;
-      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 256;
-      analyser.smoothingTimeConstant = 0.82;
-      gainNode = audioCtx.createGain();
-      gainNode.gain.value = 0.7;
-      source = audioCtx.createMediaElementSource(audio);
-      source.connect(analyser);
-      analyser.connect(gainNode);
-      gainNode.connect(audioCtx.destination);
-      dataArray = new Uint8Array(analyser.frequencyBinCount);
-    }
-
-    function getAudioData() {
-      if (!analyser) return { bass: 0, mids: 0, treble: 0, total: 0, data: new Uint8Array(128) };
-      analyser.getByteFrequencyData(dataArray);
-      const avg = (s, e) => {
-        let sum = 0;
-        for (let i = s; i < e; i++) sum += dataArray[i];
-        return sum / (e - s);
-      };
-      return {
-        bass: avg(0, 12),
-        mids: avg(12, 64),
-        treble: avg(64, 128),
-        total: avg(0, 128),
-        data: dataArray
-      };
-    }
-
-    /* ========== PARTICLES ========== */
-    const ARMS = 3;
-    const COUNT = 4000;
-    const particles = [];
-
-    class Particle {
-      constructor(arm) {
-        this.arm = arm;
-        this.reset(true);
-      }
-
-      reset(initial = false) {
-        const armAngle = (this.arm / ARMS) * Math.PI * 2;
-        // Tighter spiral near center, wider at edges
-        const dist = initial ? Math.random() * 350 : Math.random() * 60 + 15;
-        const spread = (Math.random() - 0.5) * (0.4 + dist * 0.002);
-        this.angle = armAngle + spread + dist * 0.01;
-        this.radius = dist;
-        this.z = (Math.random() - 0.5) * 250;
-        this.baseSize = Math.random() * 1.2 + 0.2;
-        this.size = this.baseSize;
-        this.speed = 0.0004 + Math.random() * 0.0006;
-        this.opacity = initial ? Math.random() : 0;
-        this.fadeIn = 0.004 + Math.random() * 0.008;
-        this.colorOffset = Math.random() * 60 + this.arm * 50;
-        this.type = Math.random() > 0.94 ? 'nebula' : 'star';
-        if (this.type === 'nebula') {
-          this.baseSize = Math.random() * 5 + 2;
-          this.fadeIn = 0.002;
-        }
-        this.brightness = 0;
-        this.shake = 0;
-      }
-
-      update(audio, rotSpeed, beat) {
-        // Spiral outward
-        this.angle += this.speed * (1 + audio.bass * 0.006) + rotSpeed;
-        this.radius += 0.12 + audio.bass * 0.015;
-
-        // Reset if too far or faded
-        const maxR = Math.max(W, H) * 0.55;
-        if (this.radius > maxR) {
-          this.reset();
-        }
-
-        // Position
-        const x = Math.cos(this.angle) * this.radius;
-        const y = Math.sin(this.angle) * this.radius;
-
-        // 3D projection
-        const scale = 350 / (350 - this.z);
-        this.sx = CX + x * scale;
-        this.sy = CY + y * scale;
-        this.ss = this.baseSize * scale * (1 + audio.treble * 0.008);
-
-        // Fade in
-        if (this.opacity < 1) this.opacity += this.fadeIn;
-
-        // Brightness pulses with mids
-        this.brightness += 0.02 + audio.mids * 0.0015;
-        if (this.brightness > 1) this.brightness = 0.3;
-
-        // Beat reaction
-        if (beat) this.shake = 3;
-        if (this.shake > 0) {
-          this.sx += (Math.random() - 0.5) * this.shake;
-          this.sy += (Math.random() - 0.5) * this.shake;
-          this.shake *= 0.85;
-        }
-
-        // Color: cyan base, shifts to magenta/gold with audio
-        const hue = (190 + audio.mids * 0.25 + this.colorOffset + audio.bass * 0.1) % 360;
-        const sat = 70 + audio.treble * 0.15;
-        const light = 35 + this.brightness * 45 + audio.bass * 0.08;
-        const alpha = this.opacity * (0.25 + this.brightness * 0.75);
-        this.color = `hsla(${hue}, ${sat}%, ${light}%, ${alpha})`;
-        this.glowColor = `hsla(${hue}, ${sat}%, ${light + 20}%, ${alpha * 0.4})`;
-      }
-
-      draw() {
-        if (this.sx < -50 || this.sx > W + 50 || this.sy < -50 || this.sy > H + 50) return;
-
-        if (this.type === 'nebula') {
-          const g = ctx.createRadialGradient(this.sx, this.sy, 0, this.sx, this.sy, this.ss * 3);
-          g.addColorStop(0, this.color);
-          g.addColorStop(1, 'transparent');
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.arc(this.sx, this.sy, this.ss * 3, 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          ctx.fillStyle = this.color;
-          ctx.beginPath();
-          ctx.arc(this.sx, this.sy, this.ss, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-    }
-
-    // Init galaxy
-    for (let i = 0; i < COUNT; i++) {
-      particles.push(new Particle(i % ARMS));
-    }
-
-    /* ========== BACKGROUND STARS ========== */
-    const bgStars = [];
-    for (let i = 0; i < 300; i++) {
-      bgStars.push({
-        x: Math.random() * W,
-        y: Math.random() * H,
-        s: Math.random() * 1.2,
-        o: Math.random(),
-        t: Math.random() * 0.02,
-        dir: Math.random() > 0.5 ? 1 : -1
-      });
-    }
-
-    /* ========== SHOCKWAVES ========== */
-    const shockwaves = [];
-    class Shockwave {
-      constructor() {
-        this.r = 5;
-        this.opacity = 1;
-        this.speed = 4 + Math.random() * 3;
-        this.hue = 180 + Math.random() * 60;
-      }
-      update() {
-        this.r += this.speed;
-        this.opacity -= 0.018;
-      }
-      draw() {
-        ctx.beginPath();
-        ctx.arc(CX, CY, this.r, 0, Math.PI * 2);
-        ctx.strokeStyle = `hsla(${this.hue}, 90%, 65%, ${this.opacity * 0.6})`;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-    }
-
-    /* ========== ANIMATION STATE ========== */
-    let rotation = 0;
-    let rotSpeed = 0.0015;
-    let prevBass = 0;
-    let beatCooldown = 0;
-    let beat = false;
-    let shakeX = 0, shakeY = 0;
-
-    /* ========== UI HELPERS ========== */
-    const statusEl = document.getElementById('status');
-    const hintEl = document.getElementById('hint');
-    const miniViz = document.getElementById('miniViz');
-    const bars = [];
-
-    for (let i = 0; i < 10; i++) {
-      const b = document.createElement('div');
-      b.className = 'bar';
-      miniViz.appendChild(b);
-      bars.push(b);
-    }
-
-    function updateMiniViz(audio) {
-      for (let i = 0; i < bars.length; i++) {
-        const idx = Math.floor((i / bars.length) * 64);
-        const v = audio.data[idx] || 0;
-        bars[i].style.height = Math.max(3, v * 0.35) + 'px';
-        bars[i].style.opacity = 0.4 + (v / 255) * 0.6;
-      }
-    }
-
-    /* ========== MAIN LOOP ========== */
-    function animate() {
-      requestAnimationFrame(animate);
-
-      const a = getAudioData();
-
-      // Trail / motion blur
-      ctx.fillStyle = 'rgba(5, 2, 12, 0.22)';
-      ctx.fillRect(0, 0, W, H);
-
-      // Beat detection
-      beat = false;
-      if (beatCooldown > 0) beatCooldown--;
-      const bassDiff = a.bass - prevBass;
-      if (bassDiff > 18 && a.bass > 110 && beatCooldown === 0) {
-        beat = true;
-        beatCooldown = 12;
-        shockwaves.push(new Shockwave());
-        shakeX = (Math.random() - 0.5) * a.bass * 0.04;
-        shakeY = (Math.random() - 0.5) * a.bass * 0.04;
-      }
-      prevBass = a.bass;
-
-      // Camera shake decay
-      shakeX *= 0.9;
-      shakeY *= 0.9;
-
-      ctx.save();
-      ctx.translate(shakeX, shakeY);
-
-      // Background twinkle stars
-      ctx.globalCompositeOperation = 'source-over';
-      bgStars.forEach(s => {
-        s.o += s.t * s.dir;
-        if (s.o > 1 || s.o < 0.15) s.dir *= -1;
-        ctx.fillStyle = `rgba(255,255,255,${s.o * 0.6})`;
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.s, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
-      // Rotation follows bass
-      const targetRot = 0.001 + a.bass * 0.000015;
-      rotSpeed += (targetRot - rotSpeed) * 0.05;
-      rotation += rotSpeed;
-
-      // Central glow (the galactic core)
-      const coreSize = 40 + a.bass * 0.4;
-      const core = ctx.createRadialGradient(CX, CY, 0, CX, CY, coreSize * 3);
-      core.addColorStop(0, `hsla(${200 + a.mids * 0.2}, 90%, 85%, ${0.25 + a.bass * 0.003})`);
-      core.addColorStop(0.4, `hsla(${210 + a.mids * 0.2}, 70%, 50%, 0.08)`);
-      core.addColorStop(1, 'transparent');
-      ctx.fillStyle = core;
-      ctx.fillRect(0, 0, W, H);
-
-      // Shockwaves
-      ctx.globalCompositeOperation = 'screen';
-      for (let i = shockwaves.length - 1; i >= 0; i--) {
-        const sw = shockwaves[i];
-        sw.update();
-        sw.draw();
-        if (sw.opacity <= 0) shockwaves.splice(i, 1);
-      }
-
-      // Galaxy particles (additive blending)
-      ctx.globalCompositeOperation = 'lighter';
-      particles.forEach(p => {
-        p.update(a, rotSpeed, beat);
-        p.draw();
-      });
-
-      // Bright core overlay
-      const core2 = ctx.createRadialGradient(CX, CY, 0, CX, CY, 12 + a.bass * 0.06);
-      core2.addColorStop(0, `rgba(255,255,255,${0.7 + a.total * 0.003})`);
-      core2.addColorStop(0.5, `hsla(${190 + a.mids * 0.3}, 100%, 70%, 0.3)`);
-      core2.addColorStop(1, 'transparent');
-      ctx.fillStyle = core2;
-      ctx.beginPath();
-      ctx.arc(CX, CY, 12 + a.bass * 0.06, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Vignette
-      ctx.globalCompositeOperation = 'source-over';
-      const vig = ctx.createRadialGradient(CX, CY, H * 0.25, CX, CY, H * 0.85);
-      vig.addColorStop(0, 'transparent');
-      vig.addColorStop(1, 'rgba(2, 1, 8, 0.65)');
-      ctx.fillStyle = vig;
-      ctx.fillRect(0, 0, W, H);
-
-      ctx.restore();
-
-      updateMiniViz(a);
-    }
-
-    animate();
-
-    /* ========== CONTROLS ========== */
-    const playBtn = document.getElementById('playBtn');
-    const songSelect = document.getElementById('songSelect');
-    const fileInput = document.getElementById('fileInput');
-    const volume = document.getElementById('volume');
-
-    function setPlaying(playing) {
-      isPlaying = playing;
-      playBtn.textContent = playing ? '⏸ Pause' : '▶ Play';
-      hintEl.style.opacity = playing ? '0' : '1';
-    }
-
-    playBtn.addEventListener('click', () => {
-      initAudio();
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      if (isPlaying) {
-        audio.pause();
-        setPlaying(false);
-      } else {
-        if (!audio.src) {
-          statusEl.textContent = 'Please select a song first';
-          return;
-        }
-        audio.play().catch(e => statusEl.textContent = 'Playback error: ' + e.message);
-        setPlaying(true);
-      }
-    });
-
-    songSelect.addEventListener('change', (e) => {
-      if (!e.target.value) return;
-      initAudio();
-      audio.src = e.target.value;
-      statusEl.textContent = 'Loading: ' + e.target.value;
-      audio.load();
-      setPlaying(false);
-      // Auto-play on select
-      audio.play().then(() => setPlaying(true)).catch(() => {});
-    });
-
-    fileInput.addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      initAudio();
-      audio.src = URL.createObjectURL(file);
-      statusEl.textContent = 'Loaded: ' + file.name;
-      setPlaying(false);
-      audio.play().then(() => setPlaying(true)).catch(() => {});
-    });
-
-    volume.addEventListener('input', (e) => {
-      if (gainNode) gainNode.gain.value = e.target.value / 100;
-    });
-
-    audio.addEventListener('play', () => setPlaying(true));
-    audio.addEventListener('pause', () => setPlaying(false));
-    audio.addEventListener('ended', () => setPlaying(false));
-    audio.addEventListener('error', () => {
-      statusEl.textContent = 'Error loading audio. Check path or CORS settings.';
-      setPlaying(false);
-    });
-
-    // Keyboard
-    document.addEventListener('keydown', (e) => {
-      if (e.code === 'Space' && e.target.tagName !== 'INPUT') {
-        e.preventDefault();
-        playBtn.click();
-      }
-    });
-
-    // Drag & drop
-    document.addEventListener('dragover', e => e.preventDefault());
-    document.addEventListener('drop', (e) => {
-      e.preventDefault();
-      const file = e.dataTransfer.files[0];
-      if (file && file.type.startsWith('audio/')) {
-        initAudio();
-        audio.src = URL.createObjectURL(file);
-        statusEl.textContent = 'Loaded: ' + file.name;
-        setPlaying(false);
-        audio.play().then(() => setPlaying(true)).catch(() => {});
-      }
-    });
-  </script>
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>

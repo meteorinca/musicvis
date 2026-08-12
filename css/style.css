@@ -1,0 +1,362 @@
+/* ── Reset & Base ─────────────────────────────────────────────── */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: #040209;
+  overflow: hidden;
+  font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  color: #fff;
+}
+
+#app {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+#visualizer-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ── Glassmorphism Top UI Bar ───────────────────────────────── */
+.ui {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 14px 24px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: rgba(10, 5, 25, 0.45);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  z-index: 90;
+  flex-wrap: wrap;
+  transition: opacity 0.3s ease;
+}
+
+.ui h1 {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-right: auto;
+  background: linear-gradient(90deg, #ffffff 0%, #00d4ff 50%, #e040fb 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.ui button, .ui select, .ui label.btn-upload {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.95);
+  padding: 8px 16px;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  transition: all 0.25s ease;
+  outline: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ui button:hover, .ui select:hover, .ui label.btn-upload:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(0, 212, 255, 0.6);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 212, 255, 0.15);
+}
+
+.ui button:active, .ui select:active, .ui label.btn-upload:active {
+  transform: translateY(0);
+}
+
+.ui select option {
+  background: #0a0519;
+  color: #fff;
+}
+
+.ui input[type="file"], .input-btn input[type="file"] {
+  display: none;
+}
+
+.ui input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 90px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.18);
+  outline: none;
+}
+
+.ui input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #00d4ff;
+  cursor: pointer;
+  box-shadow: 0 0 10px rgba(0, 212, 255, 0.6);
+}
+
+.vol-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.5);
+  letter-spacing: 1px;
+}
+
+/* ── Collapsible HUD Badge ───────────────────────────────────── */
+#hud {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 240px;
+  padding: 8px 16px;
+  background: rgba(8, 4, 20, 0.5);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  opacity: 0;
+  transition: opacity 0.5s ease, transform 0.3s ease;
+  pointer-events: auto;
+  z-index: 80;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.37);
+}
+
+#hud.visible {
+  opacity: 1;
+}
+
+#hud-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: transparent;
+  border: 0;
+  color: rgba(255, 255, 255, 0.88);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  padding: 2px 0;
+}
+
+#hud-toggle .chevron {
+  opacity: 0.75;
+  transition: transform 0.25s ease;
+}
+
+#hud.expanded #hud-toggle .chevron {
+  transform: rotate(180deg);
+}
+
+#hud-body {
+  display: none;
+  align-items: center;
+  justify-content: space-around;
+  gap: 20px;
+  padding-top: 6px;
+  padding-bottom: 4px;
+}
+
+#hud.expanded #hud-body {
+  display: flex;
+}
+
+#mood-display, #bpm-display {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+#mood-label, #bpm-label {
+  font-size: 9px;
+  letter-spacing: 2px;
+  opacity: 0.5;
+  font-weight: 600;
+}
+
+#mood-value, #bpm-value {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  transition: color 0.8s ease;
+}
+
+#energy-bar-container {
+  width: 100px;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+#energy-bar {
+  height: 100%;
+  width: 0%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #00d4ff, #e040fb);
+  transition: width 0.1s ease, background 0.8s ease;
+}
+
+/* ── Status Bar & Mini Viz ───────────────────────────────────── */
+.status {
+  position: fixed;
+  bottom: 20px;
+  left: 24px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.45);
+  z-index: 80;
+  letter-spacing: 0.5px;
+  background: rgba(0, 0, 0, 0.3);
+  padding: 6px 14px;
+  border-radius: 12px;
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.mini-viz {
+  position: fixed;
+  bottom: 20px;
+  right: 24px;
+  display: flex;
+  gap: 3px;
+  align-items: flex-end;
+  height: 24px;
+  z-index: 80;
+}
+
+.mini-viz .bar {
+  width: 3px;
+  border-radius: 2px;
+  background: linear-gradient(to top, #00d4ff, #e040fb);
+  transition: height 0.08s ease;
+  opacity: 0.7;
+}
+
+/* ── Start Screen Overlay ────────────────────────────────────── */
+#start-screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(12, 6, 30, 0.95) 0%, rgba(2, 1, 8, 0.98) 100%);
+  z-index: 100;
+  transition: opacity 0.8s ease;
+}
+
+#start-screen.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#start-content {
+  text-align: center;
+  max-width: 520px;
+  padding: 0 24px;
+}
+
+#start-content h1 {
+  font-size: clamp(32px, 5vw, 52px);
+  font-weight: 800;
+  letter-spacing: 6px;
+  background: linear-gradient(135deg, #e040fb, #00d4ff, #00ffaa);
+  background-size: 200% 200%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: gradientShift 4s ease infinite;
+  margin-bottom: 12px;
+}
+
+#start-content > p {
+  font-size: 14px;
+  opacity: 0.6;
+  margin-bottom: 36px;
+  line-height: 1.6;
+}
+
+#input-options {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+
+.input-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 36px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 20px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  min-width: 140px;
+}
+
+.input-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(0, 212, 255, 0.6);
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(0, 212, 255, 0.2);
+}
+
+.input-btn:active {
+  transform: translateY(0);
+}
+
+.input-btn svg {
+  width: 32px;
+  height: 32px;
+  opacity: 0.85;
+}
+
+#start-hint {
+  font-size: 12px;
+  opacity: 0.4;
+  margin-top: 12px;
+  letter-spacing: 0.5px;
+}
+
+@keyframes gradientShift {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
