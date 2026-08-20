@@ -287,22 +287,13 @@ class NebulaBlackHole {
     for (const p of this.particles) p.draw(ctx, audioData, this.x, this.y);
   }
 
-  /**
-   * Draw the PITCH-BLACK obsidian orb.
-   * Exactly matching the beloved Nebula Glow black hole:
-   * - Pure pitch dark black void core (#000000)
-   * - Soft ambient outer corona halo
-   * - ZERO cartoon rim strokes or specular highlights
-   * - ZERO big circle/blob reflections of other black holes
-   * - Only subtle, real-time edge glints from its own nearby particles and ray filaments
-   */
-  drawOrb(ctx, audioData) {
+  /* 1. Soft Ambient Yellowish-Orange Outer Corona Halo (rendered behind cores) */
+  drawHalo(ctx, audioData) {
     const cx = this.x;
     const cy = this.y;
     const R  = this.radius * this.scale;
-    const { energy, level } = audioData;
+    const { energy } = audioData;
 
-    /* 1. Soft Ambient Yellowish-Orange Outer Corona Halo */
     ctx.globalCompositeOperation = 'lighter';
     const halo = ctx.createRadialGradient(cx, cy, R * 0.5, cx, cy, R * 2.4);
     halo.addColorStop(0,   `rgba(255, 190, 90, ${0.14 + energy * 0.14})`);
@@ -312,15 +303,27 @@ class NebulaBlackHole {
     ctx.beginPath();
     ctx.arc(cx, cy, R * 2.4, 0, Math.PI * 2);
     ctx.fill();
+  }
 
-    /* 2. Pure Pitch Dark Black Hole Core (COMPLETELY BLACK - NO BORDER HIGHLIGHT STROKE) */
+  /**
+   * Draw the PITCH-BLACK obsidian orb core.
+   * Rendered ON TOP of all background halos & particles in source-over mode.
+   * Pure pitch dark black void core (#000000) — zero specular dots, zero reflection circles.
+   */
+  drawCore(ctx, audioData) {
+    const cx = this.x;
+    const cy = this.y;
+    const R  = this.radius * this.scale;
+    const { level } = audioData;
+
+    /* Pure Pitch Dark Black Hole Core (COMPLETELY BLACK - NO BORDER HIGHLIGHT STROKE) */
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = '#000000';
     ctx.beginPath();
     ctx.arc(cx, cy, R, 0, Math.PI * 2);
     ctx.fill();
 
-    /* 3. Subtle Edge Glint Reflections Inside Sphere Boundary (NO BIG CIRCLES) */
+    /* Linear Ray Filaments along inner rim (linear gradient, no circles) */
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, R * 0.96, 0, Math.PI * 2);
@@ -329,40 +332,6 @@ class NebulaBlackHole {
 
     const reflectionDimming = 0.35 + level * 0.45;
 
-    // Real-time particle glint reflections (only for particles close to rim)
-    for (const p of this.particles) {
-      if (p.life <= 0) continue;
-
-      const px = cx + Math.cos(p.angle) * p.dist;
-      const py = cy + Math.sin(p.angle) * p.dist;
-
-      const dx = px - cx;
-      const dy = py - cy;
-      const D  = Math.sqrt(dx * dx + dy * dy) || 1e-4;
-
-      if (D > R * 0.85) {
-        const refRatio = Math.pow(R / D, 0.85);
-        const refX = cx + (dx / D) * (R * refRatio * 0.85);
-        const refY = cy + (dy / D) * (R * refRatio * 0.85);
-
-        const pulse = 0.7 + 0.3 * Math.sin(p.pulsePhase);
-        const refAlpha = p.life * pulse * reflectionDimming * 0.25 * (R / D);
-        const refBlurRadius = Math.max(1.2, p.radius * refRatio * 2.0);
-        const { r: cr, g: cg, b: cb } = p.color;
-
-        const refGrad = ctx.createRadialGradient(refX, refY, 0, refX, refY, refBlurRadius);
-        refGrad.addColorStop(0,   `rgba(255, 255, 255, ${refAlpha * 0.85})`);
-        refGrad.addColorStop(0.4, `rgba(${cr}, ${cg}, ${cb}, ${refAlpha * 0.5})`);
-        refGrad.addColorStop(1,   `rgba(${cr}, ${cg}, ${cb}, 0)`);
-
-        ctx.fillStyle = refGrad;
-        ctx.beginPath();
-        ctx.arc(refX, refY, refBlurRadius, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    // Real-time ray reflections inside sphere boundary
     for (const r of this.rays) {
       const angle = r.angle;
       const refX1 = cx + Math.cos(angle) * (R * 0.4);
@@ -566,14 +535,17 @@ export class MultiNebulaGlowVisualizer {
     /* 4. Update all particle emitters */
     for (const hole of this.holes) hole.update(audioData, dt);
 
-    /* 5. Tidal connector filaments */
+    /* 5. Outer corona halos (rendered behind particles & cores) */
+    for (const hole of this.holes) hole.drawHalo(ctx, audioData);
+
+    /* 6. Tidal connector filaments */
     this.drawTidalConnectors(ctx, audioData);
 
-    /* 6. Particle fields — rays, connectors, petals, bokeh */
+    /* 7. Particle fields — rays, connectors, petals, bokeh */
     ctx.globalCompositeOperation = 'lighter';
     for (const hole of this.holes) hole.drawEmitters(ctx, audioData);
 
-    /* 7. Pitch-black obsidian orbs with interior reflections */
-    for (const hole of this.holes) hole.drawOrb(ctx, audioData);
+    /* 8. Pitch-black obsidian cores (rendered ON TOP of all halos & particles) */
+    for (const hole of this.holes) hole.drawCore(ctx, audioData);
   }
 }

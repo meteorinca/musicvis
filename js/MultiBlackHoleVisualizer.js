@@ -322,14 +322,13 @@ class BlackHole {
         }
     }
 
-    // Draw the obsidian orb with pure pitch-dark void core (NO cartoon rim highlights, NO big reflection circles)
-    drawOrb(ctx, audioData) {
+    // Outer Ambient Corona Halo (rendered behind cores)
+    drawHalo(ctx, audioData) {
         const cx = this.x;
         const cy = this.y;
         const R = this.radius * this.scale;
-        const { energy, level } = audioData;
+        const { energy } = audioData;
 
-        // 1. Outer Radiant Corona
         ctx.globalCompositeOperation = 'lighter';
         const halo = ctx.createRadialGradient(cx, cy, R * 0.5, cx, cy, R * 2.5);
         halo.addColorStop(0, `rgba(255, 190, 90, ${0.16 + energy * 0.16})`);
@@ -339,15 +338,23 @@ class BlackHole {
         ctx.beginPath();
         ctx.arc(cx, cy, R * 2.5, 0, Math.PI * 2);
         ctx.fill();
+    }
 
-        // 2. Pure Pitch Dark Black Hole Core
+    // Pitch-black obsidian core (rendered ON TOP of all halos & particles)
+    drawCore(ctx, audioData) {
+        const cx = this.x;
+        const cy = this.y;
+        const R = this.radius * this.scale;
+        const { level } = audioData;
+
+        // Pure Pitch Dark Black Hole Core (COMPLETELY BLACK)
         ctx.globalCompositeOperation = 'source-over';
         ctx.fillStyle = '#000000';
         ctx.beginPath();
         ctx.arc(cx, cy, R, 0, Math.PI * 2);
         ctx.fill();
 
-        // 3. Subtle Edge Glint Reflections Inside Sphere Boundary (NO BIG CIRCLES)
+        // Linear Ray Filaments along inner rim (linear gradient, no circles)
         ctx.save();
         ctx.beginPath();
         ctx.arc(cx, cy, R * 0.96, 0, Math.PI * 2);
@@ -356,40 +363,6 @@ class BlackHole {
 
         const reflectionDimming = 0.35 + level * 0.45;
 
-        // Real-time particle glint reflections (only for particles close to rim)
-        for (const p of this.particles) {
-            if (p.life <= 0) continue;
-
-            const px = cx + Math.cos(p.angle) * p.dist;
-            const py = cy + Math.sin(p.angle) * p.dist;
-
-            const dx = px - cx;
-            const dy = py - cy;
-            const D = Math.sqrt(dx * dx + dy * dy) || 1e-4;
-
-            if (D > R * 0.85) {
-                const refRatio = Math.pow(R / D, 0.85);
-                const refX = cx + (dx / D) * (R * refRatio * 0.85);
-                const refY = cy + (dy / D) * (R * refRatio * 0.85);
-
-                const pulse = 0.7 + 0.3 * Math.sin(p.pulsePhase);
-                const refAlpha = p.life * pulse * reflectionDimming * 0.25 * (R / D);
-                const refBlurRadius = Math.max(1.2, p.radius * refRatio * 2.0);
-                const { r: cr, g: cg, b: cb } = p.color;
-
-                const refGrad = ctx.createRadialGradient(refX, refY, 0, refX, refY, refBlurRadius);
-                refGrad.addColorStop(0, `rgba(255, 255, 255, ${refAlpha * 0.85})`);
-                refGrad.addColorStop(0.4, `rgba(${cr}, ${cg}, ${cb}, ${refAlpha * 0.5})`);
-                refGrad.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, 0)`);
-
-                ctx.fillStyle = refGrad;
-                ctx.beginPath();
-                ctx.arc(refX, refY, refBlurRadius, 0, Math.PI * 2);
-                ctx.fill();
-            }
-        }
-
-        // Real-time ray reflections inside sphere boundary
         for (const r of this.rays) {
             const angle = r.angle;
             const refX1 = cx + Math.cos(angle) * (R * 0.4);
@@ -607,17 +580,22 @@ export class MultiBlackHoleVisualizer {
             bh.update(audioData, dt);
         }
 
-        // 5. Inter-black-hole cosmic string energy filaments
+        // 5. Draw outer corona halos (behind cores & particles)
+        for (const bh of this.blackHoles) {
+            bh.drawHalo(ctx, audioData);
+        }
+
+        // 6. Inter-black-hole cosmic string energy filaments
         this.drawInterConnectors(ctx, audioData);
 
-        // 6. Draw all particle fields & filaments
+        // 7. Draw all particle fields & filaments
         for (const bh of this.blackHoles) {
             bh.drawEmitters(ctx, audioData);
         }
 
-        // 7. Draw all obsidian orbs with pitch-dark void cores
+        // 8. Draw all obsidian cores (rendered ON TOP of all halos & particles)
         for (const bh of this.blackHoles) {
-            bh.drawOrb(ctx, audioData);
+            bh.drawCore(ctx, audioData);
         }
     }
 }
