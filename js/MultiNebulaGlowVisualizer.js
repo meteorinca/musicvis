@@ -265,180 +265,100 @@ class NebulaBlackHole {
 
   /**
    * Draw the PITCH-BLACK obsidian orb.
-   * - Zero cartoon highlights / rim strokes / specular dots
-   * - Soft outer corona halo (additive)
-   * - Completely BLACK filled circle
-   * - Interior: blurry reflections of ALL surrounding particles from ALL holes
-   * - No Fresnel rim highlight (that's what made the old one look cartoon)
+   * Exactly matching the beloved Nebula Glow black hole:
+   * - Pure pitch dark black void core (#000000)
+   * - Soft ambient outer corona halo
+   * - ZERO cartoon rim strokes or specular highlights
+   * - ZERO big circle/blob reflections of other black holes
+   * - Only subtle, real-time edge glints from its own nearby particles and ray filaments
    */
-  drawOrb(ctx, audioData, allHoles) {
-    const cx  = this.x;
-    const cy  = this.y;
-    const R   = this.radius * (1 + audioData.bassEnergy * 0.10);
+  drawOrb(ctx, audioData) {
+    const cx = this.x;
+    const cy = this.y;
+    const R  = this.radius * (1 + audioData.bassEnergy * 0.10);
     const { energy, level } = audioData;
 
-    /* 1. Soft diffuse corona halo — additive, very subtle */
+    /* 1. Soft Ambient Yellowish-Orange Outer Corona Halo */
     ctx.globalCompositeOperation = 'lighter';
-    const halo = ctx.createRadialGradient(cx, cy, R * 0.4, cx, cy, R * 2.6);
-    halo.addColorStop(0,   `rgba(255,190, 80,${0.13 + energy * 0.13})`);
-    halo.addColorStop(0.35,`rgba(240,120, 30,${0.06 + energy * 0.09})`);
-    halo.addColorStop(0.7, `rgba( 60, 20,  8,${0.03})`);
-    halo.addColorStop(1,   'rgba(0,0,0,0)');
+    const halo = ctx.createRadialGradient(cx, cy, R * 0.5, cx, cy, R * 2.4);
+    halo.addColorStop(0,   `rgba(255, 190, 90, ${0.14 + energy * 0.14})`);
+    halo.addColorStop(0.4, `rgba(240, 130, 40, ${0.07 + energy * 0.09})`);
+    halo.addColorStop(1,   'rgba(0, 0, 0, 0)');
     ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.arc(cx, cy, R * 2.6, 0, Math.PI * 2);
+    ctx.arc(cx, cy, R * 2.4, 0, Math.PI * 2);
     ctx.fill();
 
-    /* 2. Absolute pitch-black orb core — no stroke, no border, no highlight */
+    /* 2. Pure Pitch Dark Black Hole Core (COMPLETELY BLACK - NO BORDER HIGHLIGHT STROKE) */
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = '#000000';
     ctx.beginPath();
     ctx.arc(cx, cy, R, 0, Math.PI * 2);
     ctx.fill();
 
-    /* 3. Clip to orb interior and paint blurry reflections from all particle sources */
+    /* 3. Subtle Edge Glint Reflections Inside Sphere Boundary (NO BIG CIRCLES) */
     ctx.save();
     ctx.beginPath();
-    ctx.arc(cx, cy, R * 0.97, 0, Math.PI * 2);
+    ctx.arc(cx, cy, R * 0.96, 0, Math.PI * 2);
     ctx.clip();
     ctx.globalCompositeOperation = 'lighter';
 
-    const dimming = 0.40 + level * 0.55;
+    const reflectionDimming = 0.35 + level * 0.45;
 
-    for (const hole of allHoles) {
-      /* A. Particle reflections */
-      for (const p of hole.particles) {
-        if (p.life <= 0) continue;
-        const px = hole.x + Math.cos(p.angle) * p.dist;
-        const py = hole.y + Math.sin(p.angle) * p.dist;
-        const dx = px - cx;
-        const dy = py - cy;
-        const D  = Math.sqrt(dx * dx + dy * dy) || 1e-4;
-        if (D > R * 0.15) {
-          const refRatio  = Math.pow(R / D, 0.80);
-          const refDist   = R * refRatio * 0.86;
-          const refX      = cx + (dx / D) * refDist;
-          const refY      = cy + (dy / D) * refDist;
-          const pulse     = 0.7 + 0.3 * Math.sin(p.pulsePhase);
-          const refAlpha  = p.life * pulse * dimming * 0.38 * Math.min(1, R / D);
-          const refBlurR  = Math.max(1.5, p.radius * refRatio * 2.6);
-          const { r: cr, g: cg, b: cb } = p.color;
-          const rg = ctx.createRadialGradient(refX, refY, 0, refX, refY, refBlurR);
-          rg.addColorStop(0,    `rgba(255,255,255,${refAlpha * 0.92})`);
-          rg.addColorStop(0.38, `rgba(${cr},${cg},${cb},${refAlpha * 0.62})`);
-          rg.addColorStop(1,    `rgba(${cr},${cg},${cb},0)`);
-          ctx.fillStyle = rg;
-          ctx.beginPath();
-          ctx.arc(refX, refY, refBlurR, 0, Math.PI * 2);
-          ctx.fill();
-        }
+    // Real-time particle glint reflections (only for particles close to rim)
+    for (const p of this.particles) {
+      if (p.life <= 0) continue;
+
+      const px = cx + Math.cos(p.angle) * p.dist;
+      const py = cy + Math.sin(p.angle) * p.dist;
+
+      const dx = px - cx;
+      const dy = py - cy;
+      const D  = Math.sqrt(dx * dx + dy * dy) || 1e-4;
+
+      if (D > R * 0.85) {
+        const refRatio = Math.pow(R / D, 0.85);
+        const refX = cx + (dx / D) * (R * refRatio * 0.85);
+        const refY = cy + (dy / D) * (R * refRatio * 0.85);
+
+        const pulse = 0.7 + 0.3 * Math.sin(p.pulsePhase);
+        const refAlpha = p.life * pulse * reflectionDimming * 0.25 * (R / D);
+        const refBlurRadius = Math.max(1.2, p.radius * refRatio * 2.0);
+        const { r: cr, g: cg, b: cb } = p.color;
+
+        const refGrad = ctx.createRadialGradient(refX, refY, 0, refX, refY, refBlurRadius);
+        refGrad.addColorStop(0,   `rgba(255, 255, 255, ${refAlpha * 0.85})`);
+        refGrad.addColorStop(0.4, `rgba(${cr}, ${cg}, ${cb}, ${refAlpha * 0.5})`);
+        refGrad.addColorStop(1,   `rgba(${cr}, ${cg}, ${cb}, 0)`);
+
+        ctx.fillStyle = refGrad;
+        ctx.beginPath();
+        ctx.arc(refX, refY, refBlurRadius, 0, Math.PI * 2);
+        ctx.fill();
       }
+    }
 
-      /* B. Petal reflections */
-      for (const petal of hole.petals) {
-        const px = hole.x + Math.cos(petal.angle) * petal.dist;
-        const py = hole.y + Math.sin(petal.angle) * petal.dist;
-        const dx = px - cx;
-        const dy = py - cy;
-        const D  = Math.sqrt(dx * dx + dy * dy) || 1e-4;
-        if (D > R * 0.15) {
-          const refRatio  = Math.pow(R / D, 0.80);
-          const refDist   = R * refRatio * 0.80;
-          const refX      = cx + (dx / D) * refDist;
-          const refY      = cy + (dy / D) * refDist;
-          const refAlpha  = petal.opacity * dimming * 0.30 * Math.min(1, R / D);
-          const { r: cr, g: cg, b: cb } = petal.color;
-          const refBlurR  = Math.max(2, (petal.length * 0.18) * refRatio);
-          const rg = ctx.createRadialGradient(refX, refY, 0, refX, refY, refBlurR);
-          rg.addColorStop(0, `rgba(${cr},${cg},${cb},${refAlpha * 0.8})`);
-          rg.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
-          ctx.fillStyle = rg;
-          ctx.beginPath();
-          ctx.arc(refX, refY, refBlurR, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
+    // Real-time ray reflections inside sphere boundary
+    for (const r of this.rays) {
+      const angle = r.angle;
+      const refX1 = cx + Math.cos(angle) * (R * 0.4);
+      const refY1 = cy + Math.sin(angle) * (R * 0.4);
+      const refX2 = cx + Math.cos(angle) * (R * 0.88);
+      const refY2 = cy + Math.sin(angle) * (R * 0.88);
 
-      /* C. Ray filament reflections */
-      for (const ray of hole.rays) {
-        const rStart = hole.radius * 0.85;
-        const rEnd   = hole.radius * 0.85 + ray.length;
-        const midX   = hole.x + Math.cos(ray.angle) * ((rStart + rEnd) / 2);
-        const midY   = hole.y + Math.sin(ray.angle) * ((rStart + rEnd) / 2);
-        const dx = midX - cx;
-        const dy = midY - cy;
-        const D  = Math.sqrt(dx * dx + dy * dy) || 1e-4;
-        if (D > R * 0.15) {
-          const refRatio = Math.pow(R / D, 0.80);
-          const mapPt = (wx, wy) => {
-            const ddx = wx - cx;
-            const ddy = wy - cy;
-            const dd  = Math.sqrt(ddx * ddx + ddy * ddy) || 1e-4;
-            const r2  = R * Math.pow(R / dd, 0.80) * 0.86;
-            return { x: cx + (ddx / dd) * r2, y: cy + (ddy / dd) * r2 };
-          };
-          const p1 = mapPt(hole.x + Math.cos(ray.angle) * rStart, hole.y + Math.sin(ray.angle) * rStart);
-          const p2 = mapPt(hole.x + Math.cos(ray.angle) * rEnd,   hole.y + Math.sin(ray.angle) * rEnd);
-          const refAlpha = ray.opacity * dimming * 0.28 * Math.min(1, refRatio);
-          const { r: cr, g: cg, b: cb } = ray.color;
-          const rg = ctx.createLinearGradient(p1.x, p1.y, p2.x, p2.y);
-          rg.addColorStop(0,   `rgba(${cr},${cg},${cb},0)`);
-          rg.addColorStop(0.5, `rgba(${cr},${cg},${cb},${refAlpha})`);
-          rg.addColorStop(1,   `rgba(${cr},${cg},${cb},0)`);
-          ctx.beginPath();
-          ctx.moveTo(p1.x, p1.y);
-          ctx.lineTo(p2.x, p2.y);
-          ctx.strokeStyle = rg;
-          ctx.lineWidth   = Math.max(0.5, ray.width * refRatio * 1.5);
-          ctx.stroke();
-        }
-      }
+      const refAlpha = r.opacity * reflectionDimming * 0.20;
+      const { r: cr, g: cg, b: cb } = r.color;
 
-      /* D. Reflect other orbs as lensed dark spheres — NO highlights on the reflection itself */
-      if (hole !== this) {
-        const dx = hole.x - cx;
-        const dy = hole.y - cy;
-        const D  = Math.sqrt(dx * dx + dy * dy) || 1e-4;
-        if (D > R * 0.25) {
-          const refRatio  = Math.pow(R / D, 0.70);
-          const refDist   = R * refRatio * 0.78;
-          const refX      = cx + (dx / D) * refDist;
-          const refY      = cy + (dy / D) * refDist;
-          const otherR    = hole.radius * refRatio * 0.60;
+      const rGrad = ctx.createLinearGradient(refX1, refY1, refX2, refY2);
+      rGrad.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, 0)`);
+      rGrad.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, ${refAlpha})`);
 
-          // Lensed dark blob
-          ctx.globalCompositeOperation = 'source-over';
-          ctx.fillStyle = '#000000';
-          ctx.beginPath();
-          ctx.arc(refX, refY, otherR, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Tiny warm photon ring at the rim facing the other hole
-          ctx.globalCompositeOperation = 'lighter';
-          const refCorona = ctx.createRadialGradient(refX, refY, otherR * 0.5, refX, refY, otherR * 2.4);
-          refCorona.addColorStop(0,   `rgba(255,200, 90,${0.18 * refRatio * dimming})`);
-          refCorona.addColorStop(0.5, `rgba(240,120, 30,${0.08 * refRatio * dimming})`);
-          refCorona.addColorStop(1,   'rgba(0,0,0,0)');
-          ctx.fillStyle = refCorona;
-          ctx.beginPath();
-          ctx.arc(refX, refY, otherR * 2.4, 0, Math.PI * 2);
-          ctx.fill();
-
-          // Photon arc brightening on side facing other hole
-          const angleToOther = Math.atan2(dy, dx);
-          const arcX   = cx + Math.cos(angleToOther) * (R * 0.92);
-          const arcY   = cy + Math.sin(angleToOther) * (R * 0.92);
-          const arcAlpha = Math.min(0.45, (120 / D) * (0.25 + energy * 0.35));
-          const arcG   = ctx.createRadialGradient(arcX, arcY, 0, arcX, arcY, R * 0.30);
-          arcG.addColorStop(0,   `rgba(255,240,190,${arcAlpha})`);
-          arcG.addColorStop(0.5, `rgba(255,150, 40,${arcAlpha * 0.4})`);
-          arcG.addColorStop(1,   'rgba(0,0,0,0)');
-          ctx.fillStyle = arcG;
-          ctx.beginPath();
-          ctx.arc(arcX, arcY, R * 0.30, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
+      ctx.beginPath();
+      ctx.moveTo(refX1, refY1);
+      ctx.lineTo(refX2, refY2);
+      ctx.strokeStyle = rGrad;
+      ctx.lineWidth = r.width * 1.2;
+      ctx.stroke();
     }
 
     ctx.restore();
@@ -630,6 +550,6 @@ export class MultiNebulaGlowVisualizer {
     for (const hole of this.holes) hole.drawEmitters(ctx, audioData);
 
     /* 7. Pitch-black obsidian orbs with interior reflections */
-    for (const hole of this.holes) hole.drawOrb(ctx, audioData, this.holes);
+    for (const hole of this.holes) hole.drawOrb(ctx, audioData);
   }
 }
