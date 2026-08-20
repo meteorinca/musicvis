@@ -298,8 +298,8 @@ class BlackHole {
         }
     }
 
-    // Draw the obsidian orb with physical Fresnel glow & accurate gravitational lensing reflections
-    drawOrb(ctx, audioData, allBlackHoles) {
+    // Draw the obsidian orb with pure pitch-dark void core (NO cartoon rim highlights, NO big reflection circles)
+    drawOrb(ctx, audioData) {
         const cx = this.x;
         const cy = this.y;
         const R = this.radius * (1 + audioData.bassEnergy * 0.12);
@@ -308,8 +308,8 @@ class BlackHole {
         // 1. Outer Radiant Corona
         ctx.globalCompositeOperation = 'lighter';
         const halo = ctx.createRadialGradient(cx, cy, R * 0.5, cx, cy, R * 2.5);
-        halo.addColorStop(0, `rgba(255, 190, 90, ${0.18 + energy * 0.18})`);
-        halo.addColorStop(0.4, `rgba(240, 130, 40, ${0.09 + energy * 0.12})`);
+        halo.addColorStop(0, `rgba(255, 190, 90, ${0.16 + energy * 0.16})`);
+        halo.addColorStop(0.4, `rgba(240, 130, 40, ${0.08 + energy * 0.10})`);
         halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = halo;
         ctx.beginPath();
@@ -323,182 +323,70 @@ class BlackHole {
         ctx.arc(cx, cy, R, 0, Math.PI * 2);
         ctx.fill();
 
-        // 3. ACCURATE SPHERICAL LENSING & SURFACING REFLECTIONS INSIDE THE OBSIDIAN SPHERE
+        // 3. Subtle Edge Glint Reflections Inside Sphere Boundary (NO BIG CIRCLES)
         ctx.save();
         ctx.beginPath();
-        ctx.arc(cx, cy, R * 0.97, 0, Math.PI * 2);
+        ctx.arc(cx, cy, R * 0.96, 0, Math.PI * 2);
         ctx.clip();
-
-        const reflectionDimming = 0.5 + level * 0.5;
-
-        // A. Reflect ALL Particles from ALL Black Holes onto this Orb's curved surface
         ctx.globalCompositeOperation = 'lighter';
-        for (const bh of allBlackHoles) {
-            for (const p of bh.particles) {
-                if (p.life <= 0) continue;
 
-                // Particle's global position
-                const px = bh.x + Math.cos(p.angle) * p.dist;
-                const py = bh.y + Math.sin(p.angle) * p.dist;
+        const reflectionDimming = 0.35 + level * 0.45;
 
-                const dx = px - cx;
-                const dy = py - cy;
-                const D = Math.sqrt(dx * dx + dy * dy) || 1e-4;
+        // Real-time particle glint reflections (only for particles close to rim)
+        for (const p of this.particles) {
+            if (p.life <= 0) continue;
 
-                if (D > R * 0.2) {
-                    // Spherical mapping formula
-                    const refDist = R * Math.pow(R / D, 0.65) * 0.85;
-                    const refX = cx + (dx / D) * refDist;
-                    const refY = cy + (dy / D) * refDist;
+            const px = cx + Math.cos(p.angle) * p.dist;
+            const py = cy + Math.sin(p.angle) * p.dist;
 
-                    const pulse = 0.7 + 0.3 * Math.sin(p.pulsePhase);
-                    const refAlpha = p.life * pulse * reflectionDimming * 0.40 * Math.min(1, R / D);
-                    const refBlurR = Math.max(1.5, p.radius * (R / D) * 2.5);
-                    const { r: cr, g: cg, b: cb } = p.color;
-
-                    const refGrad = ctx.createRadialGradient(refX, refY, 0, refX, refY, refBlurR);
-                    refGrad.addColorStop(0, `rgba(255, 255, 255, ${refAlpha * 0.95})`);
-                    refGrad.addColorStop(0.35, `rgba(${cr}, ${cg}, ${cb}, ${refAlpha * 0.65})`);
-                    refGrad.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, 0)`);
-
-                    ctx.fillStyle = refGrad;
-                    ctx.beginPath();
-                    ctx.arc(refX, refY, refBlurR, 0, Math.PI * 2);
-                    ctx.fill();
-                }
-            }
-
-            // B. Reflect Petals from ALL Black Holes
-            for (const petal of bh.petals) {
-                const px = bh.x + Math.cos(petal.angle) * petal.dist;
-                const py = bh.y + Math.sin(petal.angle) * petal.dist;
-                const dx = px - cx;
-                const dy = py - cy;
-                const D = Math.sqrt(dx * dx + dy * dy) || 1e-4;
-
-                if (D > R * 0.2) {
-                    const refDist = R * Math.pow(R / D, 0.65) * 0.80;
-                    const refX = cx + (dx / D) * refDist;
-                    const refY = cy + (dy / D) * refDist;
-
-                    const refAlpha = petal.opacity * reflectionDimming * 0.35 * Math.min(1, R / D);
-                    const { r: cr, g: cg, b: cb } = petal.color;
-                    const refBlurR = Math.max(2.0, (petal.size * 0.25) * (R / D));
-
-                    const refGrad = ctx.createRadialGradient(refX, refY, 0, refX, refY, refBlurR);
-                    refGrad.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, ${refAlpha * 0.8})`);
-                    refGrad.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, 0)`);
-
-                    ctx.fillStyle = refGrad;
-                    ctx.beginPath();
-                    ctx.arc(refX, refY, refBlurR, 0, Math.PI * 2);
-                    ctx.fill();
-                }
-            }
-
-            // C. Reflect Rays from ALL Black Holes
-            for (const r of bh.rays) {
-                const rStart = bh.radius * 0.85;
-                const rEnd = bh.radius * 0.85 + r.length;
-                const rx1 = bh.x + Math.cos(r.angle) * rStart;
-                const ry1 = bh.y + Math.sin(r.angle) * rStart;
-                const rx2 = bh.x + Math.cos(r.angle) * rEnd;
-                const ry2 = bh.y + Math.sin(r.angle) * rEnd;
-
-                // Midpoint distance
-                const rmidX = (rx1 + rx2) / 2;
-                const rmidY = (ry1 + ry2) / 2;
-                const dx = rmidX - cx;
-                const dy = rmidY - cy;
-                const D = Math.sqrt(dx * dx + dy * dy) || 1e-4;
-
-                if (D > R * 0.2) {
-                    const refRatio = R / D;
-                    const mx1 = cx + ((rx1 - cx) / Math.sqrt((rx1-cx)**2 + (ry1-cy)**2 || 1)) * (R * Math.pow(refRatio, 0.65) * 0.85);
-                    const my1 = cy + ((ry1 - cy) / Math.sqrt((rx1-cx)**2 + (ry1-cy)**2 || 1)) * (R * Math.pow(refRatio, 0.65) * 0.85);
-                    const mx2 = cx + ((rx2 - cx) / Math.sqrt((rx2-cx)**2 + (ry2-cy)**2 || 1)) * (R * Math.pow(refRatio, 0.65) * 0.85);
-                    const my2 = cy + ((ry2 - cy) / Math.sqrt((rx2-cx)**2 + (ry2-cy)**2 || 1)) * (R * Math.pow(refRatio, 0.65) * 0.85);
-
-                    const refAlpha = r.opacity * reflectionDimming * 0.30 * Math.min(1, refRatio);
-                    const { r: cr, g: cg, b: cb } = r.color;
-
-                    const rGrad = ctx.createLinearGradient(mx1, my1, mx2, my2);
-                    rGrad.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, 0)`);
-                    rGrad.addColorStop(0.5, `rgba(${cr}, ${cg}, ${cb}, ${refAlpha})`);
-                    rGrad.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, 0)`);
-
-                    ctx.beginPath();
-                    ctx.moveTo(mx1, my1);
-                    ctx.lineTo(mx2, my2);
-                    ctx.strokeStyle = rGrad;
-                    ctx.lineWidth = Math.max(0.5, r.width * refRatio * 1.5);
-                    ctx.stroke();
-                }
-            }
-        }
-
-        // D. ACCURATELY REFLECT OTHER BLACK HOLE ORBS AS LENSED SPHERES & PHOTON RINGS
-        for (const other of allBlackHoles) {
-            if (other === this) continue;
-
-            const dx = other.x - cx;
-            const dy = other.y - cy;
+            const dx = px - cx;
+            const dy = py - cy;
             const D = Math.sqrt(dx * dx + dy * dy) || 1e-4;
 
-            if (D > R * 0.3) {
-                const refRatio = Math.pow(R / D, 0.7);
-                const refDist = R * refRatio * 0.78;
-                const refX = cx + (dx / D) * refDist;
-                const refY = cy + (dy / D) * refDist;
-                const otherR = other.radius * refRatio * 0.65;
+            if (D > R * 0.85) {
+                const refRatio = Math.pow(R / D, 0.85);
+                const refX = cx + (dx / D) * (R * refRatio * 0.85);
+                const refY = cy + (dy / D) * (R * refRatio * 0.85);
 
-                // Lensed dark orb reflection
-                ctx.globalCompositeOperation = 'source-over';
-                ctx.fillStyle = '#000000';
+                const pulse = 0.7 + 0.3 * Math.sin(p.pulsePhase);
+                const refAlpha = p.life * pulse * reflectionDimming * 0.25 * (R / D);
+                const refBlurRadius = Math.max(1.2, p.radius * refRatio * 2.0);
+                const { r: cr, g: cg, b: cb } = p.color;
+
+                const refGrad = ctx.createRadialGradient(refX, refY, 0, refX, refY, refBlurRadius);
+                refGrad.addColorStop(0, `rgba(255, 255, 255, ${refAlpha * 0.85})`);
+                refGrad.addColorStop(0.4, `rgba(${cr}, ${cg}, ${cb}, ${refAlpha * 0.5})`);
+                refGrad.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, 0)`);
+
+                ctx.fillStyle = refGrad;
                 ctx.beginPath();
-                ctx.arc(refX, refY, otherR, 0, Math.PI * 2);
-                ctx.fill();
-
-                // Lensed radiant corona arc reflection facing direction of other BH
-                ctx.globalCompositeOperation = 'lighter';
-                const refHalo = ctx.createRadialGradient(refX, refY, otherR * 0.4, refX, refY, otherR * 2.8);
-                refHalo.addColorStop(0, `rgba(255, 200, 100, ${0.25 * refRatio * reflectionDimming})`);
-                refHalo.addColorStop(0.5, `rgba(240, 130, 40, ${0.12 * refRatio * reflectionDimming})`);
-                refHalo.addColorStop(1, 'rgba(0, 0, 0, 0)');
-                ctx.fillStyle = refHalo;
-                ctx.beginPath();
-                ctx.arc(refX, refY, otherR * 2.8, 0, Math.PI * 2);
-                ctx.fill();
-
-                // Bright Gravitational Photon Arc Reflection along the rim edge facing other BH
-                const angleToOther = Math.atan2(dy, dx);
-                const arcX = cx + Math.cos(angleToOther) * (R * 0.94);
-                const arcY = cy + Math.sin(angleToOther) * (R * 0.94);
-                const arcAlpha = Math.min(0.6, (150 / D) * (0.3 + energy * 0.4));
-
-                const arcGrad = ctx.createRadialGradient(arcX, arcY, 0, arcX, arcY, R * 0.35);
-                arcGrad.addColorStop(0, `rgba(255, 240, 200, ${arcAlpha})`);
-                arcGrad.addColorStop(0.5, `rgba(255, 160, 50, ${arcAlpha * 0.5})`);
-                arcGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-
-                ctx.fillStyle = arcGrad;
-                ctx.beginPath();
-                ctx.arc(arcX, arcY, R * 0.35, 0, Math.PI * 2);
+                ctx.arc(refX, refY, refBlurRadius, 0, Math.PI * 2);
                 ctx.fill();
             }
         }
 
-        // E. Glass Surface Fresnel Rim Polish Highlight
-        ctx.globalCompositeOperation = 'lighter';
-        const fresnelGrad = ctx.createRadialGradient(cx, cy, R * 0.85, cx, cy, R * 0.97);
-        fresnelGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
-        fresnelGrad.addColorStop(0.7, 'rgba(255, 220, 160, 0.08)');
-        fresnelGrad.addColorStop(1, 'rgba(255, 255, 255, 0.22)');
+        // Real-time ray reflections inside sphere boundary
+        for (const r of this.rays) {
+            const angle = r.angle;
+            const refX1 = cx + Math.cos(angle) * (R * 0.4);
+            const refY1 = cy + Math.sin(angle) * (R * 0.4);
+            const refX2 = cx + Math.cos(angle) * (R * 0.88);
+            const refY2 = cy + Math.sin(angle) * (R * 0.88);
 
-        ctx.fillStyle = fresnelGrad;
-        ctx.beginPath();
-        ctx.arc(cx, cy, R * 0.97, 0, Math.PI * 2);
-        ctx.fill();
+            const refAlpha = r.opacity * reflectionDimming * 0.20;
+            const { r: cr, g: cg, b: cb } = r.color;
+
+            const rGrad = ctx.createLinearGradient(refX1, refY1, refX2, refY2);
+            rGrad.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, 0)`);
+            rGrad.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, ${refAlpha})`);
+
+            ctx.beginPath();
+            ctx.moveTo(refX1, refY1);
+            ctx.lineTo(refX2, refY2);
+            ctx.strokeStyle = rGrad;
+            ctx.lineWidth = r.width * 1.2;
+            ctx.stroke();
+        }
 
         ctx.restore();
         ctx.globalCompositeOperation = 'source-over';
@@ -703,9 +591,9 @@ export class MultiBlackHoleVisualizer {
             bh.drawEmitters(ctx, audioData);
         }
 
-        // 7. Draw all obsidian orbs with real-time gravitational lensing & spherical reflections
+        // 7. Draw all obsidian orbs with pitch-dark void cores
         for (const bh of this.blackHoles) {
-            bh.drawOrb(ctx, audioData, this.blackHoles);
+            bh.drawOrb(ctx, audioData);
         }
     }
 }
