@@ -215,6 +215,13 @@ class NebulaBlackHole {
     this.particles = Array.from({ length: N_particles }, () => new BokehParticle(cx, cy, radius));
     this.rays      = Array.from({ length: N_rays      }, () => new RadialRayFilament(radius));
     this.petals    = Array.from({ length: N_petals    }, () => new FloatingPetal(radius));
+
+    // Springy elastic scale state for bass beat "dancing"
+    this.scale           = 1.0;
+    this.scaleVel        = 0.0;
+    this.targetScale     = 1.0;
+    this.springStiffness = 150 + Math.random() * 40;
+    this.springDamping   = 11 + Math.random() * 3;
   }
 
   /* ---------- Three-body-inspired slow orbital motion ------------ */
@@ -233,13 +240,15 @@ class NebulaBlackHole {
 
   /* ---------- Soft repulsion to prevent complete overlap ---------- */
   applyRepulsion(others, idx) {
+    const myR = this.radius * this.scale;
     for (let i = 0; i < others.length; i++) {
       if (i === idx) continue;
       const o   = others[i];
+      const otherR = o.radius * (o.scale || 1.0);
       const dx  = o.x - this.x;
       const dy  = o.y - this.y;
       const d   = Math.sqrt(dx * dx + dy * dy) || 1e-4;
-      const min = (this.radius + o.radius) * 2.0;
+      const min = (myR + otherR) * 1.8;
       if (d < min) {
         const push = ((min - d) / min) * 0.6;
         this.x -= (dx / d) * push;
@@ -249,16 +258,31 @@ class NebulaBlackHole {
   }
 
   update(audioData, dt) {
-    for (const p of this.particles) p.update(audioData, this.x, this.y, this.radius, dt);
+    // Elastic spring physics for bass beat "dancing" size enlarge
+    const bassPulse = audioData.bassEnergy > 0.20
+      ? Math.pow((audioData.bassEnergy - 0.20) / 0.80, 1.3) * 0.32
+      : 0;
+    this.targetScale = 1.0 + bassPulse;
+
+    const springForce  = (this.targetScale - this.scale) * this.springStiffness;
+    const dampingForce = -this.scaleVel * this.springDamping;
+    const accel        = springForce + dampingForce;
+
+    this.scaleVel += accel * dt;
+    this.scale    += this.scaleVel * dt;
+
+    const currentR = this.radius * this.scale;
+    for (const p of this.particles) p.update(audioData, this.x, this.y, currentR, dt);
     for (const r of this.rays)      r.update(audioData, dt);
     for (const p of this.petals)    p.update(audioData, dt);
   }
 
   /* ---------- Draw particle fields (additive) -------------------- */
   drawEmitters(ctx, audioData) {
+    const currentR = this.radius * this.scale;
     ctx.globalCompositeOperation = 'lighter';
-    for (const r of this.rays)   r.draw(ctx, audioData, this.x, this.y, this.radius);
-    for (const p of this.particles) p.drawConnector(ctx, audioData, this.x, this.y, this.radius);
+    for (const r of this.rays)   r.draw(ctx, audioData, this.x, this.y, currentR);
+    for (const p of this.particles) p.drawConnector(ctx, audioData, this.x, this.y, currentR);
     for (const p of this.petals) p.draw(ctx, audioData, this.x, this.y);
     for (const p of this.particles) p.draw(ctx, audioData, this.x, this.y);
   }
@@ -275,7 +299,7 @@ class NebulaBlackHole {
   drawOrb(ctx, audioData) {
     const cx = this.x;
     const cy = this.y;
-    const R  = this.radius * (1 + audioData.bassEnergy * 0.10);
+    const R  = this.radius * this.scale;
     const { energy, level } = audioData;
 
     /* 1. Soft Ambient Yellowish-Orange Outer Corona Halo */

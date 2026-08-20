@@ -229,6 +229,13 @@ class BlackHole {
         for (let i = 0; i < maxPetals; i++) {
             this.petals.push(new FloatingPetal(radius));
         }
+
+        // Springy elastic scale state for bass beat "dancing"
+        this.scale           = 1.0;
+        this.scaleVel        = 0.0;
+        this.targetScale     = 1.0;
+        this.springStiffness = 150 + Math.random() * 40;
+        this.springDamping   = 11 + Math.random() * 3;
     }
 
     // Move along smooth, graceful elliptical orbit relative to screen center (cx, cy)
@@ -254,13 +261,15 @@ class BlackHole {
 
     // Soft repulsion to prevent complete overlap
     applyMutualRepulsion(allBlackHoles, index) {
+        const myR = this.radius * this.scale;
         for (let i = 0; i < allBlackHoles.length; i++) {
             if (i === index) continue;
             const other = allBlackHoles[i];
+            const otherR = other.radius * (other.scale || 1.0);
             const dx = other.x - this.x;
             const dy = other.y - this.y;
             const dist = Math.sqrt(dx * dx + dy * dy) || 1e-4;
-            const minDist = (this.radius + other.radius) * 1.8;
+            const minDist = (myR + otherR) * 1.8;
 
             if (dist < minDist) {
                 const force = ((minDist - dist) / minDist) * 0.8;
@@ -273,20 +282,35 @@ class BlackHole {
     }
 
     update(audioData, dt) {
-        for (const p of this.particles) p.update(audioData, this.x, this.y, this.radius, dt);
+        // Elastic spring physics for bass beat "dancing" size enlarge
+        const bassPulse = audioData.bassEnergy > 0.20
+            ? Math.pow((audioData.bassEnergy - 0.20) / 0.80, 1.3) * 0.32
+            : 0;
+        this.targetScale = 1.0 + bassPulse;
+
+        const springForce  = (this.targetScale - this.scale) * this.springStiffness;
+        const dampingForce = -this.scaleVel * this.springDamping;
+        const accel        = springForce + dampingForce;
+
+        this.scaleVel += accel * dt;
+        this.scale    += this.scaleVel * dt;
+
+        const currentR = this.radius * this.scale;
+        for (const p of this.particles) p.update(audioData, this.x, this.y, currentR, dt);
         for (const r of this.rays) r.update(audioData, dt);
         for (const p of this.petals) p.update(audioData, dt);
     }
 
     drawEmitters(ctx, audioData) {
+        const currentR = this.radius * this.scale;
         ctx.globalCompositeOperation = 'lighter';
 
         for (const r of this.rays) {
-            r.draw(ctx, audioData, this.x, this.y, this.radius);
+            r.draw(ctx, audioData, this.x, this.y, currentR);
         }
 
         for (const p of this.particles) {
-            p.drawConnector(ctx, audioData, this.x, this.y, this.radius);
+            p.drawConnector(ctx, audioData, this.x, this.y, currentR);
         }
 
         for (const petal of this.petals) {
@@ -302,7 +326,7 @@ class BlackHole {
     drawOrb(ctx, audioData) {
         const cx = this.x;
         const cy = this.y;
-        const R = this.radius * (1 + audioData.bassEnergy * 0.12);
+        const R = this.radius * this.scale;
         const { energy, level } = audioData;
 
         // 1. Outer Radiant Corona
