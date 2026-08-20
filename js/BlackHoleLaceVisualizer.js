@@ -4,7 +4,7 @@
  *   - Luminous obsidian dark blob spheres with smooth non-overlapping orbits
  *   - Silk-smooth gravitational attraction & repulsion (never overlap, zero jiggle)
  *   - Hair-thin, delicate, translucent lace filaments (gradient-faded, elegant solar palette)
- *   - Pure, highlight-free obsidian cores (completely black orb, minimal lace reflections)
+ *   - Pure obsidian cores with rich, clearly visible lensed lace reflections inside the abyss
  */
 
 const LACE_PALETTE = [
@@ -32,7 +32,7 @@ class LaceTentacle {
         this.noiseOff = lRng(0, 1000);
         this.speed = lRng(0.8, 2.2);
         this.baseWidth = lRng(0.35, 0.95);
-        this.brightness = lRng(0.30, 0.70);
+        this.brightness = lRng(0.40, 0.85);
         this.color = LACE_PALETTE[Math.floor(lRng(0, LACE_PALETTE.length))];
         this.segments = new Array(this.numSegs).fill(null).map(() => ({ x: 0, y: 0 }));
         this.angleSpeed = lRng(0.001, 0.003) * (Math.random() > 0.5 ? 1 : -1);
@@ -77,7 +77,7 @@ class LaceTentacle {
         if (this.segments.length < 2) return;
 
         const { r, g, b } = this.color;
-        const baseAlpha = this.brightness * (0.10 + audioData.energy * 0.28);
+        const baseAlpha = this.brightness * (0.15 + audioData.energy * 0.35);
 
         const first = this.segments[0];
         const last = this.segments[this.segments.length - 1];
@@ -193,39 +193,54 @@ class LaceBlackHole {
         const R = this.radius * this.scale;
         const { level } = audioData;
 
-        // Pure pitch-black void core (COMPLETELY BLACK - NO BORDER HIGHLIGHT STROKE)
+        // 1. Pure pitch-black void core (COMPLETELY BLACK - NO BORDER HIGHLIGHT STROKE)
         ctx.globalCompositeOperation = 'source-over';
         ctx.fillStyle = '#000000';
         ctx.beginPath();
         ctx.arc(cx, cy, R, 0, Math.PI * 2);
         ctx.fill();
 
-        // Minimal efficient reflection of waving lace tendrils inside orb
+        // 2. Rich lensed lace tendril reflections inside orb surface
         ctx.save();
         ctx.beginPath();
         ctx.arc(cx, cy, R * 0.97, 0, Math.PI * 2);
         ctx.clip();
         ctx.globalCompositeOperation = 'lighter';
 
-        const reflectionDimming = 0.20 + level * 0.28;
+        const refAlphaMult = 0.28 + level * 0.35;
+
         for (const t of this.tentacles) {
-            if (!t.segments || t.segments.length < 3) continue;
+            if (!t.segments || t.segments.length < 2) continue;
             const { r, g, b } = t.color;
-            const alpha = t.brightness * reflectionDimming * 0.10;
+            const alpha = t.brightness * refAlphaMult;
 
             ctx.beginPath();
-            const p0x = cx + (t.segments[0].x - cx) * 0.55;
-            const p0y = cy + (t.segments[0].y - cy) * 0.55;
-            ctx.moveTo(p0x, p0y);
+            let started = false;
 
-            for (let i = 1; i < 3; i++) {
-                const px = cx + (t.segments[i].x - cx) * (0.55 - i * 0.10);
-                const py = cy + (t.segments[i].y - cy) * (0.55 - i * 0.10);
-                ctx.lineTo(px, py);
+            for (let i = 0; i < t.segments.length; i++) {
+                const seg = t.segments[i];
+                const dx = seg.x - cx;
+                const dy = seg.y - cy;
+                const dist = Math.sqrt(dx * dx + dy * dy) || 1e-4;
+
+                // Lensed reflection mapping: maps outer segment to inner rim zone (0.65*R to 0.94*R)
+                const refRatio = Math.pow(R / dist, 0.75);
+                const refDist = R * Math.min(0.94, Math.max(0.65, refRatio * 0.88));
+
+                const rx = cx + (dx / dist) * refDist;
+                const ry = cy + (dy / dist) * refDist;
+
+                if (!started) {
+                    ctx.moveTo(rx, ry);
+                    started = true;
+                } else {
+                    ctx.lineTo(rx, ry);
+                }
             }
 
-            ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
-            ctx.lineWidth = t.baseWidth * 0.7;
+            ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${alpha * 0.50})`;
+            ctx.lineWidth = t.baseWidth * 1.2;
+            ctx.lineCap = 'round';
             ctx.stroke();
         }
 
