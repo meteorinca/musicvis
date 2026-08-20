@@ -13,6 +13,7 @@ import { NebulaVisualizer }   from './NebulaVisualizer.js';
 import { NebulaVisualizer2 }  from './NebulaVisualizer2.js';
 import { MultiBlackHoleVisualizer }  from './MultiBlackHoleVisualizer.js';
 import { MultiNebulaGlowVisualizer } from './MultiNebulaGlowVisualizer.js';
+import { BlackHoleLaceVisualizer }   from './BlackHoleLaceVisualizer.js';
 
 /* ── DOM Elements ────────────────────────────────────────────── */
 const canvas3D     = document.getElementById('visualizer-canvas-3d');
@@ -48,6 +49,7 @@ const nebulaViz  = new NebulaVisualizer(canvas2D);
 const nebulaViz2 = new NebulaVisualizer2(canvas2D);
 const multiBlackHoleViz  = new MultiBlackHoleVisualizer(canvas2D);
 const multiNebulaGlowViz = new MultiNebulaGlowVisualizer(canvas2D);
+const blackHoleLaceViz   = new BlackHoleLaceVisualizer(canvas2D);
 
 /* ── State ───────────────────────────────────────────────────── */
 let running       = false;
@@ -72,6 +74,7 @@ function setVisualizerMode(mode) {
     if (mode === 'nebula2') nebulaViz2.handleResize();
     if (mode === 'multi-black-hole')   multiBlackHoleViz.handleResize();
     if (mode === 'multi-nebula-glow')  multiNebulaGlowViz.handleResize();
+    if (mode === 'black-hole-lace')    blackHoleLaceViz.handleResize();
   }
 }
 
@@ -86,6 +89,7 @@ window.addEventListener('resize', () => {
   nebulaViz2.handleResize();
   multiBlackHoleViz.handleResize();
   multiNebulaGlowViz.handleResize();
+  blackHoleLaceViz.handleResize();
 });
 
 /* ── Mini Viz Bars Setup ────────────────────────────────────── */
@@ -153,6 +157,8 @@ function loop(now) {
     nebulaViz2.render(audio, moodState, theme, dt);
   } else if (activeVizMode === 'multi-black-hole') {
     multiBlackHoleViz.render(audio, moodState, theme, dt);
+  } else if (activeVizMode === 'black-hole-lace') {
+    blackHoleLaceViz.render(audio, moodState, theme, dt);
   } else if (activeVizMode === 'multi-nebula-glow') {
     multiNebulaGlowViz.render(audio, moodState, theme, dt);
   }
