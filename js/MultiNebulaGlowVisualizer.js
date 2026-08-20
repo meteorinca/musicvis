@@ -207,10 +207,10 @@ class NebulaBlackHole {
     this.radius = radius;
     this.orbit  = orbit;
 
-    // Richer particle/ray/petal counts than MultiBlackHole — pure nebula feel
-    const N_particles = 200;
-    const N_rays      = 130;
-    const N_petals    = 18;
+    // Particle/ray/petal counts — rich nebula feel, balanced for perf
+    const N_particles = 120;
+    const N_rays      = 80;
+    const N_petals    = 12;
 
     this.particles = Array.from({ length: N_particles }, () => new BokehParticle(cx, cy, radius));
     this.rays      = Array.from({ length: N_rays      }, () => new RadialRayFilament(radius));
@@ -323,34 +323,59 @@ class NebulaBlackHole {
     ctx.arc(cx, cy, R, 0, Math.PI * 2);
     ctx.fill();
 
-    /* Linear Ray Filaments along inner rim (linear gradient, no circles) */
+    /* Real-time reflections inside the orb (clipped, additive) */
     ctx.save();
     ctx.beginPath();
-    ctx.arc(cx, cy, R * 0.96, 0, Math.PI * 2);
+    ctx.arc(cx, cy, R * 0.97, 0, Math.PI * 2);
     ctx.clip();
     ctx.globalCompositeOperation = 'lighter';
 
-    const reflectionDimming = 0.35 + level * 0.45;
+    const reflectionDimming = 0.45 + level * 0.55;
 
+    // Particle glint reflections near the rim — the beautiful dancing dots
+    for (const p of this.particles) {
+      if (p.life <= 0) continue;
+      const px = cx + Math.cos(p.angle) * p.dist;
+      const py = cy + Math.sin(p.angle) * p.dist;
+      const dx = px - cx;
+      const dy = py - cy;
+      const D  = Math.sqrt(dx * dx + dy * dy) || 1e-4;
+      if (D > R * 0.8) {
+        const refRatio = Math.pow(R / D, 0.85);
+        const refX = cx + (dx / D) * (R * refRatio * 0.85);
+        const refY = cy + (dy / D) * (R * refRatio * 0.85);
+        const pulse = 0.7 + 0.3 * Math.sin(p.pulsePhase);
+        const refAlpha = p.life * pulse * reflectionDimming * 0.35 * (R / D);
+        const refBlurR = Math.max(1.5, p.radius * refRatio * 2.8);
+        const { r: cr, g: cg, b: cb } = p.color;
+        const refGrad = ctx.createRadialGradient(refX, refY, 0, refX, refY, refBlurR);
+        refGrad.addColorStop(0,   `rgba(255, 255, 255, ${refAlpha * 0.9})`);
+        refGrad.addColorStop(0.4, `rgba(${cr}, ${cg}, ${cb}, ${refAlpha * 0.6})`);
+        refGrad.addColorStop(1,   `rgba(${cr}, ${cg}, ${cb}, 0)`);
+        ctx.fillStyle = refGrad;
+        ctx.beginPath();
+        ctx.arc(refX, refY, refBlurR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Ray filament reflections inside sphere boundary
     for (const r of this.rays) {
       const angle = r.angle;
-      const refX1 = cx + Math.cos(angle) * (R * 0.4);
-      const refY1 = cy + Math.sin(angle) * (R * 0.4);
-      const refX2 = cx + Math.cos(angle) * (R * 0.88);
-      const refY2 = cy + Math.sin(angle) * (R * 0.88);
-
-      const refAlpha = r.opacity * reflectionDimming * 0.20;
+      const refX1 = cx + Math.cos(angle) * (R * 0.3);
+      const refY1 = cy + Math.sin(angle) * (R * 0.3);
+      const refX2 = cx + Math.cos(angle) * (R * 0.9);
+      const refY2 = cy + Math.sin(angle) * (R * 0.9);
+      const refAlpha = r.opacity * reflectionDimming * 0.25;
       const { r: cr, g: cg, b: cb } = r.color;
-
       const rGrad = ctx.createLinearGradient(refX1, refY1, refX2, refY2);
       rGrad.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, 0)`);
       rGrad.addColorStop(1, `rgba(${cr}, ${cg}, ${cb}, ${refAlpha})`);
-
       ctx.beginPath();
       ctx.moveTo(refX1, refY1);
       ctx.lineTo(refX2, refY2);
       ctx.strokeStyle = rGrad;
-      ctx.lineWidth = r.width * 1.2;
+      ctx.lineWidth = r.width * 1.5;
       ctx.stroke();
     }
 
