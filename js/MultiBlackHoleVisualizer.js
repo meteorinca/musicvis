@@ -1,8 +1,9 @@
 /**
  * MultiBlackHoleVisualizer.js
  * Multi-Black-Hole edition. Three luminous obsidian glass spheres orbit in a 
- * smooth, pseudo-gravitational dance with real-time gravitational lensing,
+ * smooth, non-jiggly gravitational dance with real-time gravitational lensing,
  * mutual spherical reflections, radial filaments, and glowing particle fields.
+ * Now enhanced with smooth non-overlapping orbits & attraction/repulsion physics.
  */
 
 const YELLOW_ORANGE_PALETTE = [
@@ -212,6 +213,10 @@ class BlackHole {
     constructor(cx, cy, radius, maxParticles, maxRays, maxPetals, orbitParams) {
         this.x = cx;
         this.y = cy;
+        this.baseX = cx;
+        this.baseY = cy;
+        this.offsetX = 0;
+        this.offsetY = 0;
         this.radius = radius;
         this.orbitParams = orbitParams;
 
@@ -238,47 +243,20 @@ class BlackHole {
         this.springDamping   = 11 + Math.random() * 3;
     }
 
-    // Move along smooth, graceful elliptical orbit relative to screen center (cx, cy)
-    updatePosition(time, cx, cy, minDim, audioData) {
+    // Deterministic orbit calculation (constant speed, zero jiggle)
+    updatePosition(time, cx, cy, minDim) {
         const p = this.orbitParams;
-
-        // Smooth orbital motion speed (rad/s)
-        const currentSpeed = p.speed * (1 + audioData.energy * 0.2);
-        const angle = currentSpeed * time + p.phase;
-
+        const angle = p.speed * time + p.phase;
         const orbitA = minDim * p.aScale;
         const orbitB = minDim * p.bScale;
-
         const rawX = orbitA * Math.cos(angle);
         const rawY = orbitB * Math.sin(angle);
 
         const cosT = Math.cos(p.tilt);
         const sinT = Math.sin(p.tilt);
 
-        this.x = cx + (rawX * cosT - rawY * sinT);
-        this.y = cy + (rawX * sinT + rawY * cosT);
-    }
-
-    // Soft repulsion to prevent complete overlap — use rest radius so spring scale never causes orbit jitter
-    applyMutualRepulsion(allBlackHoles, index) {
-        const myR = this.radius;  // rest radius, stable
-        for (let i = 0; i < allBlackHoles.length; i++) {
-            if (i === index) continue;
-            const other = allBlackHoles[i];
-            const otherR = other.radius;  // rest radius, stable
-            const dx = other.x - this.x;
-            const dy = other.y - this.y;
-            const dist = Math.sqrt(dx * dx + dy * dy) || 1e-4;
-            const minDist = (myR + otherR) * 1.8;
-
-            if (dist < minDist) {
-                const force = ((minDist - dist) / minDist) * 0.8;
-                const fx = (dx / dist) * force;
-                const fy = (dy / dist) * force;
-                this.x -= fx;
-                this.y -= fy;
-            }
-        }
+        this.baseX = cx + (rawX * cosT - rawY * sinT);
+        this.baseY = cy + (rawX * sinT + rawY * cosT);
     }
 
     update(audioData, dt) {
@@ -470,6 +448,56 @@ export class MultiBlackHoleVisualizer {
         ];
     }
 
+    // Smooth attraction & non-overlapping repulsion dynamics (zero jiggle)
+    updateMutualForces(dt) {
+        const bhs = this.blackHoles;
+        const forces = bhs.map(() => ({ fx: 0, fy: 0 }));
+
+        for (let i = 0; i < bhs.length; i++) {
+            for (let j = i + 1; j < bhs.length; j++) {
+                const b1 = bhs[i];
+                const b2 = bhs[j];
+                const dx = b2.x - b1.x;
+                const dy = b2.y - b1.y;
+                const dist = Math.sqrt(dx * dx + dy * dy) || 1e-4;
+                const minDist = (b1.radius * b1.scale + b2.radius * b2.scale) * 1.45;
+                const attractDist = minDist * 2.2;
+
+                const nx = dx / dist;
+                const ny = dy / dist;
+
+                if (dist < minDist) {
+                    // Strong smooth push apart so spheres NEVER overlap
+                    const repulse = ((minDist - dist) / minDist) * 80;
+                    forces[i].fx -= nx * repulse;
+                    forces[i].fy -= ny * repulse;
+                    forces[j].fx += nx * repulse;
+                    forces[j].fy += ny * repulse;
+                } else if (dist < attractDist) {
+                    // Slight soft gravitational attraction when nearing each other
+                    const pull = Math.sin(((dist - minDist) / (attractDist - minDist)) * Math.PI) * 4.0;
+                    forces[i].fx += nx * pull;
+                    forces[i].fy += ny * pull;
+                    forces[j].fx -= nx * pull;
+                    forces[j].fy -= ny * pull;
+                }
+            }
+        }
+
+        // Exponentially smooth (lerp) position offsets for 100% fluid, non-jiggly motion
+        for (let i = 0; i < bhs.length; i++) {
+            const bh = bhs[i];
+            const targetOffsetX = forces[i].fx;
+            const targetOffsetY = forces[i].fy;
+
+            bh.offsetX += (targetOffsetX - bh.offsetX) * 0.08;
+            bh.offsetY += (targetOffsetY - bh.offsetY) * 0.08;
+
+            bh.x = bh.baseX + bh.offsetX;
+            bh.y = bh.baseY + bh.offsetY;
+        }
+    }
+
     computeAudioEnergies(audioEngine) {
         if (!audioEngine) {
             return {
@@ -590,15 +618,13 @@ export class MultiBlackHoleVisualizer {
         // 1. Deep Space Background
         this.drawBackground(audioData);
 
-        // 2. Update orbital positions (smooth cosmic dance)
+        // 2. Update base orbital positions (constant speed, zero jiggle)
         for (let i = 0; i < this.blackHoles.length; i++) {
-            this.blackHoles[i].updatePosition(this.time, this.cx, this.cy, minDim, audioData);
+            this.blackHoles[i].updatePosition(this.time, this.cx, this.cy, minDim);
         }
 
-        // 3. Apply soft mutual repulsion
-        for (let i = 0; i < this.blackHoles.length; i++) {
-            this.blackHoles[i].applyMutualRepulsion(this.blackHoles, i);
-        }
+        // 3. Smooth mutual attraction & non-overlapping repulsion physics
+        this.updateMutualForces(dt);
 
         // 4. Update all emitters (particles, rays, petals)
         for (const bh of this.blackHoles) {

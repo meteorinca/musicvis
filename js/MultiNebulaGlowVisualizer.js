@@ -2,13 +2,9 @@
  * MultiNebulaGlowVisualizer.js
  *
  * Three pitch-black obsidian black holes drifting in a slow, hypnotic three-body
- * gravitational dance. Each orb is surrounded by rich nebula-glow particle fields,
- * radial filament rays, and floating petals that react to music. The orbs are
- * COMPLETELY BLACK — no cartoon rim highlights, no specular dots, no glassy borders.
- * Only blurry, audio-reactive reflections of nearby particles dance inside the abyss.
- *
- * Orbital motion is very slow (three-body-inspired chaos) and the entire scene
- * breathes and pulses with the music.
+ * gravitational dance with smooth, non-jiggly orbits & mutual attraction/repulsion.
+ * Each orb is surrounded by rich nebula-glow particle fields, radial filament rays,
+ * and floating petals that react to music.
  */
 
 /* ------------------------------------------------------------------ */
@@ -195,19 +191,16 @@ class FloatingPetal {
 /*  SINGLE NEBULA BLACK HOLE NODE                                      */
 /* ------------------------------------------------------------------ */
 class NebulaBlackHole {
-  /**
-   * @param {number} cx      initial x
-   * @param {number} cy      initial y
-   * @param {number} radius  orb radius
-   * @param {object} orbit   { aScale, bScale, speed, phase, tilt }
-   */
   constructor(cx, cy, radius, orbit) {
-    this.x      = cx;
-    this.y      = cy;
-    this.radius = radius;
-    this.orbit  = orbit;
+    this.x       = cx;
+    this.y       = cy;
+    this.baseX   = cx;
+    this.baseY   = cy;
+    this.offsetX = 0;
+    this.offsetY = 0;
+    this.radius  = radius;
+    this.orbit   = orbit;
 
-    // Particle/ray/petal counts — rich nebula feel, balanced for perf
     const N_particles = 120;
     const N_rays      = 80;
     const N_petals    = 12;
@@ -224,37 +217,18 @@ class NebulaBlackHole {
     this.springDamping   = 11 + Math.random() * 3;
   }
 
-  /* ---------- Three-body-inspired slow orbital motion ------------ */
-  updatePosition(time, cx, cy, minDim, audioData) {
+  /* ---------- Deterministic constant orbital motion (zero jiggle) ------------ */
+  updatePosition(time, cx, cy, minDim) {
     const { aScale, bScale, speed, phase, tilt } = this.orbit;
     const angle  = speed * time + phase;
     const orbitA = minDim * aScale;
     const orbitB = minDim * bScale;
     const rawX   = orbitA * Math.cos(angle);
-    const rawY   = orbitB * Math.sin(angle * 1.0);  // pure ellipse
+    const rawY   = orbitB * Math.sin(angle);
     const cosT   = Math.cos(tilt);
     const sinT   = Math.sin(tilt);
-    this.x = cx + rawX * cosT - rawY * sinT;
-    this.y = cy + rawX * sinT + rawY * cosT;
-  }
-
-  /* ---------- Soft repulsion to prevent complete overlap ---------- */
-  applyRepulsion(others, idx) {
-    const myR = this.radius * this.scale;
-    for (let i = 0; i < others.length; i++) {
-      if (i === idx) continue;
-      const o   = others[i];
-      const otherR = o.radius * (o.scale || 1.0);
-      const dx  = o.x - this.x;
-      const dy  = o.y - this.y;
-      const d   = Math.sqrt(dx * dx + dy * dy) || 1e-4;
-      const min = (myR + otherR) * 1.8;
-      if (d < min) {
-        const push = ((min - d) / min) * 0.6;
-        this.x -= (dx / d) * push;
-        this.y -= (dy / d) * push;
-      }
-    }
+    this.baseX = cx + rawX * cosT - rawY * sinT;
+    this.baseY = cy + rawX * sinT + rawY * cosT;
   }
 
   update(audioData, dt) {
@@ -305,18 +279,13 @@ class NebulaBlackHole {
     ctx.fill();
   }
 
-  /**
-   * Draw the PITCH-BLACK obsidian orb core.
-   * Rendered ON TOP of all background halos & particles in source-over mode.
-   * Pure pitch dark black void core (#000000) — zero specular dots, zero reflection circles.
-   */
   drawCore(ctx, audioData) {
     const cx = this.x;
     const cy = this.y;
     const R  = this.radius * this.scale;
     const { level } = audioData;
 
-    /* Pure Pitch Dark Black Hole Core (COMPLETELY BLACK - NO BORDER HIGHLIGHT STROKE) */
+    /* Pure Pitch Dark Black Hole Core */
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = '#000000';
     ctx.beginPath();
@@ -332,7 +301,7 @@ class NebulaBlackHole {
 
     const reflectionDimming = 0.45 + level * 0.55;
 
-    // Particle glint reflections near the rim — the beautiful dancing dots
+    // Particle glint reflections near the rim
     for (const p of this.particles) {
       if (p.life <= 0) continue;
       const px = cx + Math.cos(p.angle) * p.dist;
@@ -420,12 +389,6 @@ export class MultiNebulaGlowVisualizer {
   initHoles() {
     const baseR = Math.min(this.W, this.H) * 0.095;
 
-    /*
-     * Three-body-inspired orbits:
-     *  - Very slow angular speeds (3x–5x slower than MultiBlackHole)
-     *  - Different ellipse axes, tilts, and phase offsets
-     *  - Slightly incommensurable periods → slow drifting chaos
-     */
     this.holes = [
       new NebulaBlackHole(this.cx, this.cy, baseR * 1.30, {
         aScale: 0.155, bScale: 0.095, speed:  0.055, phase: 0.00,  tilt:  0.28,
@@ -437,6 +400,56 @@ export class MultiNebulaGlowVisualizer {
         aScale: 0.340, bScale: 0.210, speed: -0.023, phase: 4.18,  tilt:  0.80,
       }),
     ];
+  }
+
+  // Smooth attraction & non-overlapping repulsion dynamics (zero jiggle)
+  updateMutualForces(dt) {
+    const hs = this.holes;
+    const forces = hs.map(() => ({ fx: 0, fy: 0 }));
+
+    for (let i = 0; i < hs.length; i++) {
+      for (let j = i + 1; j < hs.length; j++) {
+        const b1 = hs[i];
+        const b2 = hs[j];
+        const dx = b2.x - b1.x;
+        const dy = b2.y - b1.y;
+        const dist = Math.sqrt(dx * dx + dy * dy) || 1e-4;
+        const minDist = (b1.radius * b1.scale + b2.radius * b2.scale) * 1.45;
+        const attractDist = minDist * 2.2;
+
+        const nx = dx / dist;
+        const ny = dy / dist;
+
+        if (dist < minDist) {
+          // Strong smooth push apart so spheres NEVER overlap
+          const repulse = ((minDist - dist) / minDist) * 80;
+          forces[i].fx -= nx * repulse;
+          forces[i].fy -= ny * repulse;
+          forces[j].fx += nx * repulse;
+          forces[j].fy += ny * repulse;
+        } else if (dist < attractDist) {
+          // Slight soft gravitational attraction when nearing each other
+          const pull = Math.sin(((dist - minDist) / (attractDist - minDist)) * Math.PI) * 4.0;
+          forces[i].fx += nx * pull;
+          forces[i].fy += ny * pull;
+          forces[j].fx -= nx * pull;
+          forces[j].fy -= ny * pull;
+        }
+      }
+    }
+
+    // Exponentially smooth (lerp) position offsets for 100% fluid, non-jiggly motion
+    for (let i = 0; i < hs.length; i++) {
+      const bh = hs[i];
+      const targetOffsetX = forces[i].fx;
+      const targetOffsetY = forces[i].fy;
+
+      bh.offsetX += (targetOffsetX - bh.offsetX) * 0.08;
+      bh.offsetY += (targetOffsetY - bh.offsetY) * 0.08;
+
+      bh.x = bh.baseX + bh.offsetX;
+      bh.y = bh.baseY + bh.offsetY;
+    }
   }
 
   computeAudioEnergies(audioEngine) {
@@ -547,15 +560,13 @@ export class MultiNebulaGlowVisualizer {
     /* 1. Deep space background */
     this.drawBackground(audioData);
 
-    /* 2. Update orbital positions — slow three-body dance */
+    /* 2. Update base orbital positions (constant speed, zero jiggle) */
     for (let i = 0; i < this.holes.length; i++) {
-      this.holes[i].updatePosition(this.time, this.cx, this.cy, minDim, audioData);
+      this.holes[i].updatePosition(this.time, this.cx, this.cy, minDim);
     }
 
-    /* 3. Soft mutual repulsion — keep orbs from eating each other */
-    for (let i = 0; i < this.holes.length; i++) {
-      this.holes[i].applyRepulsion(this.holes, i);
-    }
+    /* 3. Smooth mutual attraction & non-overlapping repulsion physics */
+    this.updateMutualForces(dt);
 
     /* 4. Update all particle emitters */
     for (const hole of this.holes) hole.update(audioData, dt);
