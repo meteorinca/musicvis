@@ -11,7 +11,8 @@ import { VisualizerRenderer } from './VisualizerRenderer.js';
 import { CoronaVisualizer }   from './CoronaVisualizer.js';
 import { NebulaVisualizer }   from './NebulaVisualizer.js';
 import { NebulaVisualizer2 }  from './NebulaVisualizer2.js';
-import { MultiBlackHoleVisualizer } from './MultiBlackHoleVisualizer.js';
+import { MultiBlackHoleVisualizer }  from './MultiBlackHoleVisualizer.js';
+import { MultiNebulaGlowVisualizer } from './MultiNebulaGlowVisualizer.js';
 
 /* ── DOM Elements ────────────────────────────────────────────── */
 const canvas3D     = document.getElementById('visualizer-canvas-3d');
@@ -45,7 +46,8 @@ const renderer3D = new VisualizerRenderer(canvas3D);
 const coronaViz  = new CoronaVisualizer(canvas2D);
 const nebulaViz  = new NebulaVisualizer(canvas2D);
 const nebulaViz2 = new NebulaVisualizer2(canvas2D);
-const multiBlackHoleViz = new MultiBlackHoleVisualizer(canvas2D);
+const multiBlackHoleViz  = new MultiBlackHoleVisualizer(canvas2D);
+const multiNebulaGlowViz = new MultiNebulaGlowVisualizer(canvas2D);
 
 /* ── State ───────────────────────────────────────────────────── */
 let running       = false;
@@ -68,7 +70,8 @@ function setVisualizerMode(mode) {
     if (mode === 'corona') coronaViz.handleResize();
     if (mode === 'nebula') nebulaViz.handleResize();
     if (mode === 'nebula2') nebulaViz2.handleResize();
-    if (mode === 'multi-black-hole') multiBlackHoleViz.handleResize();
+    if (mode === 'multi-black-hole')   multiBlackHoleViz.handleResize();
+    if (mode === 'multi-nebula-glow')  multiNebulaGlowViz.handleResize();
   }
 }
 
@@ -82,6 +85,7 @@ window.addEventListener('resize', () => {
   nebulaViz.handleResize();
   nebulaViz2.handleResize();
   multiBlackHoleViz.handleResize();
+  multiNebulaGlowViz.handleResize();
 });
 
 /* ── Mini Viz Bars Setup ────────────────────────────────────── */
@@ -149,6 +153,8 @@ function loop(now) {
     nebulaViz2.render(audio, moodState, theme, dt);
   } else if (activeVizMode === 'multi-black-hole') {
     multiBlackHoleViz.render(audio, moodState, theme, dt);
+  } else if (activeVizMode === 'multi-nebula-glow') {
+    multiNebulaGlowViz.render(audio, moodState, theme, dt);
   }
 
   // Update HUD & mini viz
