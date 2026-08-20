@@ -4,7 +4,7 @@
  *   - Luminous obsidian dark blob spheres with smooth non-overlapping orbits
  *   - Silk-smooth gravitational attraction & repulsion (never overlap, zero jiggle)
  *   - Hair-thin lace-like waving tentacle filaments from kimiblackholevis
- *   - Pure, glare-free obsidian cores (glare highlight & orange dots removed)
+ *   - Pure, highlight-free obsidian cores (completely black orb, minimal lace reflections)
  */
 
 const LACE_PALETTE = [
@@ -130,7 +130,6 @@ class LaceBlackHole {
     // Smooth deterministic orbit — NOT affected by audio music energy (zero jiggle)
     updatePosition(time, cx, cy, minDim) {
         const p = this.orbitParams;
-        // Constant, steady orbital velocity
         const angle = p.speed * time + p.phase;
         const orbitA = minDim * p.aScale;
         const orbitB = minDim * p.bScale;
@@ -188,51 +187,43 @@ class LaceBlackHole {
         const R = this.radius * this.scale;
         const { level } = audioData;
 
-        // Pure pitch-black void core
+        // Pure pitch-black void core (COMPLETELY BLACK - NO BORDER HIGHLIGHT STROKE)
         ctx.globalCompositeOperation = 'source-over';
         ctx.fillStyle = '#000000';
         ctx.beginPath();
         ctx.arc(cx, cy, R, 0, Math.PI * 2);
         ctx.fill();
 
-        // Subtle tentacle lace reflection ghosts inside orb (glare/white spots removed!)
+        // Minimal efficient reflection of waving lace tendrils inside orb
         ctx.save();
         ctx.beginPath();
         ctx.arc(cx, cy, R * 0.97, 0, Math.PI * 2);
         ctx.clip();
         ctx.globalCompositeOperation = 'lighter';
 
-        const reflectionDimming = 0.35 + level * 0.45;
+        const reflectionDimming = 0.25 + level * 0.35;
         for (const t of this.tentacles) {
-            if (t.segments.length < 2) continue;
-            const angle = t.angle;
-            const refX1 = cx + Math.cos(angle) * (R * 0.25);
-            const refY1 = cy + Math.sin(angle) * (R * 0.25);
-            const refX2 = cx + Math.cos(angle) * (R * 0.85);
-            const refY2 = cy + Math.sin(angle) * (R * 0.85);
-            const refAlpha = t.brightness * reflectionDimming * 0.15;
+            if (!t.segments || t.segments.length < 3) continue;
             const { r, g, b } = t.color;
-            const rGrad = ctx.createLinearGradient(refX1, refY1, refX2, refY2);
-            rGrad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0)`);
-            rGrad.addColorStop(1, `rgba(${r}, ${g}, ${b}, ${refAlpha})`);
+            const alpha = t.brightness * reflectionDimming * 0.14;
+
             ctx.beginPath();
-            ctx.moveTo(refX1, refY1);
-            ctx.lineTo(refX2, refY2);
-            ctx.strokeStyle = rGrad;
-            ctx.lineWidth = t.baseWidth * 1.1;
+            const p0x = cx + (t.segments[0].x - cx) * 0.55;
+            const p0y = cy + (t.segments[0].y - cy) * 0.55;
+            ctx.moveTo(p0x, p0y);
+
+            for (let i = 1; i < 3; i++) {
+                const px = cx + (t.segments[i].x - cx) * (0.55 - i * 0.10);
+                const py = cy + (t.segments[i].y - cy) * (0.55 - i * 0.10);
+                ctx.lineTo(px, py);
+            }
+
+            ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
+            ctx.lineWidth = t.baseWidth * 0.8;
             ctx.stroke();
         }
+
         ctx.restore();
-
-        // Clean, delicate rim outline (no bright white glare dot)
-        ctx.globalCompositeOperation = 'lighter';
-        const rimAlpha = 0.15 + audioData.energy * 0.20;
-        ctx.strokeStyle = `rgba(255, 220, 160, ${rimAlpha})`;
-        ctx.lineWidth = 1.0;
-        ctx.beginPath();
-        ctx.arc(cx, cy, R, 0, Math.PI * 2);
-        ctx.stroke();
-
         ctx.globalCompositeOperation = 'source-over';
     }
 }
@@ -272,7 +263,6 @@ export class BlackHoleLaceVisualizer {
 
     initBlackHoles() {
         const baseR = Math.min(this.W, this.H) * 0.085;
-        // Smooth non-overlapping orbits: tuned speeds & orbital radii
         this.blackHoles = [
             new LaceBlackHole(this.cx, this.cy, baseR * 1.30, 60, {
                 aScale: 0.16, bScale: 0.10, speed: 0.16, phase: 0, tilt: 0.3
@@ -286,7 +276,6 @@ export class BlackHoleLaceVisualizer {
         ];
     }
 
-    // Smooth attraction & non-overlapping repulsion dynamics
     updateMutualForces(dt) {
         const bhs = this.blackHoles;
         const forces = bhs.map(() => ({ fx: 0, fy: 0 }));
@@ -305,14 +294,12 @@ export class BlackHoleLaceVisualizer {
                 const ny = dy / dist;
 
                 if (dist < minDist) {
-                    // Strong smooth push apart so spheres NEVER overlap
                     const repulse = ((minDist - dist) / minDist) * 80;
                     forces[i].fx -= nx * repulse;
                     forces[i].fy -= ny * repulse;
                     forces[j].fx += nx * repulse;
                     forces[j].fy += ny * repulse;
                 } else if (dist < attractDist) {
-                    // Slight soft gravitational attraction when nearing each other
                     const pull = Math.sin(((dist - minDist) / (attractDist - minDist)) * Math.PI) * 4.0;
                     forces[i].fx += nx * pull;
                     forces[i].fy += ny * pull;
@@ -322,14 +309,10 @@ export class BlackHoleLaceVisualizer {
             }
         }
 
-        // Exponentially smooth (lerp) position offsets for 100% fluid, non-jiggly motion
         for (let i = 0; i < bhs.length; i++) {
             const bh = bhs[i];
-            const targetOffsetX = forces[i].fx;
-            const targetOffsetY = forces[i].fy;
-
-            bh.offsetX += (targetOffsetX - bh.offsetX) * 0.08;
-            bh.offsetY += (targetOffsetY - bh.offsetY) * 0.08;
+            bh.offsetX += (forces[i].fx - bh.offsetX) * 0.08;
+            bh.offsetY += (forces[i].fy - bh.offsetY) * 0.08;
 
             bh.x = bh.baseX + bh.offsetX;
             bh.y = bh.baseY + bh.offsetY;
@@ -391,7 +374,6 @@ export class BlackHoleLaceVisualizer {
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, this.W, this.H);
 
-        // Ambient glow per black hole
         ctx.globalCompositeOperation = 'lighter';
         for (const bh of this.blackHoles) {
             const glow = ctx.createRadialGradient(bh.x, bh.y, 0, bh.x, bh.y, bh.radius * 4.5);
@@ -445,36 +427,28 @@ export class BlackHoleLaceVisualizer {
         const ctx = this.ctx;
         const minDim = Math.min(this.W, this.H);
 
-        // 1. Deep space background
         this.drawBackground(audioData);
 
-        // 2. Update base orbital positions (smooth deterministic time, independent of music energy)
         for (let i = 0; i < this.blackHoles.length; i++) {
             this.blackHoles[i].updatePosition(this.time, this.cx, this.cy, minDim);
         }
 
-        // 3. Smooth mutual attraction & non-overlapping repulsion forces
         this.updateMutualForces(dt);
 
-        // 4. Update tentacle physics & spring scale
         for (const bh of this.blackHoles) {
             bh.update(audioData, this.time, dt);
         }
 
-        // 5. Draw outer corona halos
         for (const bh of this.blackHoles) {
             bh.drawHalo(ctx, audioData);
         }
 
-        // 6. Draw inter-black-hole cosmic string energy filaments
         this.drawInterConnectors(ctx, audioData);
 
-        // 7. Draw lace tentacles
         for (const bh of this.blackHoles) {
             bh.drawTentacles(ctx, audioData);
         }
 
-        // 8. Draw pitch-black obsidian cores ON TOP of everything
         for (const bh of this.blackHoles) {
             bh.drawCore(ctx, audioData);
         }
