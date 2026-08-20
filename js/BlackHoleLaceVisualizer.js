@@ -3,19 +3,17 @@
  * Visualizer featuring:
  *   - Luminous obsidian dark blob spheres with smooth non-overlapping orbits
  *   - Silk-smooth gravitational attraction & repulsion (never overlap, zero jiggle)
- *   - Hair-thin lace-like waving tentacle filaments from kimiblackholevis
+ *   - Hair-thin, delicate, translucent lace filaments (gradient-faded, elegant solar palette)
  *   - Pure, highlight-free obsidian cores (completely black orb, minimal lace reflections)
  */
 
 const LACE_PALETTE = [
-    { r: 255, g: 255, b: 240 },   // warm white
-    { r: 255, g: 220, b: 90  },   // golden
-    { r: 255, g: 180, b: 40  },   // amber
-    { r: 255, g: 140, b: 20  },   // orange
-    { r: 255, g: 110, b: 15  },   // deep orange
-    { r: 240, g: 195, b: 70  },   // yellow-gold
-    { r: 255, g: 107, b: 157 },   // rose
-    { r: 240, g: 147, b: 251 }    // violet
+    { r: 255, g: 255, b: 250 },   // Ethereal White
+    { r: 255, g: 245, b: 215 },   // Soft Champagne White
+    { r: 255, g: 225, b: 130 },   // Soft Warm Gold
+    { r: 255, g: 200, b: 90  },   // Ethereal Amber
+    { r: 245, g: 175, b: 65  },   // Solar Warm Gold
+    { r: 235, g: 150, b: 45  }    // Subtle Warm Amber
 ];
 
 function lClamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
@@ -33,8 +31,8 @@ class LaceTentacle {
         this.segLen = lRng(16, 40);
         this.noiseOff = lRng(0, 1000);
         this.speed = lRng(0.8, 2.2);
-        this.baseWidth = lRng(0.4, 1.2);
-        this.brightness = lRng(0.4, 0.9);
+        this.baseWidth = lRng(0.35, 0.95);
+        this.brightness = lRng(0.30, 0.70);
         this.color = LACE_PALETTE[Math.floor(lRng(0, LACE_PALETTE.length))];
         this.segments = new Array(this.numSegs).fill(null).map(() => ({ x: 0, y: 0 }));
         this.angleSpeed = lRng(0.001, 0.003) * (Math.random() > 0.5 ? 1 : -1);
@@ -52,16 +50,16 @@ class LaceTentacle {
         let x = bx, y = by;
         let dir = this.angle;
 
-        const lenMult = 1.0 + audioData.bassEnergy * 2.0 + audioData.energy * 0.4;
-        const chaos = 0.04 + audioData.trebleEnergy * 0.20;
+        const lenMult = 1.0 + audioData.bassEnergy * 1.8 + audioData.energy * 0.35;
+        const chaos = 0.035 + audioData.trebleEnergy * 0.18;
 
         for (let i = 1; i < this.numSegs; i++) {
             const t = i / this.numSegs;
             const l = this.segLen * lenMult * (1 - t * 0.15);
 
             const wave = Math.sin(time * this.speed + i * 0.6 + this.noiseOff)
-                * (3 + audioData.midEnergy * 15) * t;
-            const jitter = (Math.random() - 0.5) * audioData.trebleEnergy * 4 * t;
+                * (3 + audioData.midEnergy * 14) * t;
+            const jitter = (Math.random() - 0.5) * audioData.trebleEnergy * 3.5 * t;
 
             dir += Math.sin(time * 0.6 + this.noiseOff + i * 0.4) * chaos;
 
@@ -79,22 +77,30 @@ class LaceTentacle {
         if (this.segments.length < 2) return;
 
         const { r, g, b } = this.color;
-        const alpha = this.brightness * (0.25 + audioData.energy * 0.50);
+        const baseAlpha = this.brightness * (0.10 + audioData.energy * 0.28);
+
+        const first = this.segments[0];
+        const last = this.segments[this.segments.length - 1];
+
+        // Linear gradient for translucent tapering effect along the strand
+        const grad = ctx.createLinearGradient(first.x, first.y, last.x, last.y);
+        grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${baseAlpha * 0.85})`);
+        grad.addColorStop(0.5, `rgba(${r}, ${g}, ${b}, ${baseAlpha})`);
+        grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
 
         ctx.globalCompositeOperation = 'lighter';
         ctx.beginPath();
-        ctx.moveTo(this.segments[0].x, this.segments[0].y);
+        ctx.moveTo(first.x, first.y);
 
         for (let i = 1; i < this.segments.length - 1; i++) {
             const xc = (this.segments[i].x + this.segments[i + 1].x) * 0.5;
             const yc = (this.segments[i].y + this.segments[i + 1].y) * 0.5;
             ctx.quadraticCurveTo(this.segments[i].x, this.segments[i].y, xc, yc);
         }
-        const last = this.segments[this.segments.length - 1];
         ctx.lineTo(last.x, last.y);
 
-        ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
-        ctx.lineWidth = this.baseWidth * (0.6 + audioData.bassEnergy * 1.4);
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = this.baseWidth * (0.5 + audioData.bassEnergy * 0.8);
         ctx.lineCap = 'round';
         ctx.stroke();
     }
@@ -201,11 +207,11 @@ class LaceBlackHole {
         ctx.clip();
         ctx.globalCompositeOperation = 'lighter';
 
-        const reflectionDimming = 0.25 + level * 0.35;
+        const reflectionDimming = 0.20 + level * 0.28;
         for (const t of this.tentacles) {
             if (!t.segments || t.segments.length < 3) continue;
             const { r, g, b } = t.color;
-            const alpha = t.brightness * reflectionDimming * 0.14;
+            const alpha = t.brightness * reflectionDimming * 0.10;
 
             ctx.beginPath();
             const p0x = cx + (t.segments[0].x - cx) * 0.55;
@@ -219,7 +225,7 @@ class LaceBlackHole {
             }
 
             ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, ${alpha})`;
-            ctx.lineWidth = t.baseWidth * 0.8;
+            ctx.lineWidth = t.baseWidth * 0.7;
             ctx.stroke();
         }
 
